@@ -4,10 +4,10 @@ import type { Locale } from "@/lib/i18n";
 
 const T = {
   fr: {
-    label: "Diagnostic IA",
+    label: "Diagnostic",
     meta: "Gratuit",
-    kicker: "Diagnostic IA, gratuit",
-    title: ["Dites-moi", "où ça coince.", "L'IA vous répond."],
+    kicker: "Diagnostic gratuit",
+    title: ["Dites-moi", "où ça coince.", "On vous dit quoi automatiser."],
     text: "Votre secteur, ce qui vous prend du temps, les outils que vous avez déjà : l'assistant vous propose une solution concrète, avec un budget indicatif. Si ça vous parle, je vous envoie un devis gratuit.",
     promises: [
       ["2 min", "cinq questions, des réponses en un clic"],
@@ -16,10 +16,10 @@ const T = {
     ],
   },
   en: {
-    label: "AI diagnostic",
+    label: "Diagnostic",
     meta: "Free",
-    kicker: "Free AI diagnostic",
-    title: ["Tell me", "where it hurts.", "The AI answers."],
+    kicker: "Free diagnostic",
+    title: ["Tell me", "where it hurts.", "We'll show what to automate."],
     text: "Your trade, what eats your time, the tools you already use: the assistant suggests a concrete solution with an indicative budget. If it makes sense, I send you a free quote.",
     promises: [
       ["2 min", "five questions, one-click answers"],

@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import Effects from "@/components/effects";
 import OfferTabs from "@/components/offer-tabs";
 import SiteFooter from "@/components/site-footer";
 import { Label, Lines, PageHero, PriceList, SectionHead } from "@/components/ui";
 import { contentFor } from "@/lib/content";
-import { alternates, isLocale } from "@/lib/i18n";
+import { alternates, isLocale, lp } from "@/lib/i18n";
 
 const fr = {
-  metaTitle: "Web & IA",
+  metaTitle: "Offres : sites express et automatisations",
   metaDescription:
-    "Création de sites web et intégration de l'IA pour les entreprises de Bourg-Saint-Maurice et alentours : offres détaillées, prix et exemples concrets.",
-  label: "Web & IA",
-  title: ["Sites web", "& intégration", "IA"],
-  intro: "Un site qui donne envie, et des outils qui vous font gagner des heures en pleine saison. Tout est détaillé ici, prix compris.",
+    "Sites web en ligne en 7 jours et automatisation des tâches répétitives pour les entreprises de Bourg-Saint-Maurice et de Savoie : offres détaillées, prix et exemples concrets.",
+  label: "Offres",
+  title: ["Sites express", "& tâches", "automatisées"],
+  intro: "Un site qui donne envie, en ligne en 7 jours, et des automatisations qui vous rendent des heures en pleine saison. Tout est détaillé ici, prix compris.",
   jumps: [
     { href: "#offres", label: "Les offres" },
     { href: "#exemples", label: "Exemples concrets" },
@@ -21,24 +22,25 @@ const fr = {
   ],
   offers: "Les offres",
   offersMeta: (n: number) => `(${n} offres)`,
-  tabs: { ia: "Intégration IA", web: "Sites web", aria: "Type d'offres" },
+  tabs: { ia: "Automatisations", web: "Sites web", aria: "Type d'offres" },
   ia: {
-    title: ["L'IA qui marche", "chez vous."],
+    title: ["Les tâches répétitives,", "automatisées."],
     text: "Je ne vous vends pas un logiciel de plus. Je fais marcher ceux que vous avez déjà, je connecte le reste, et je reste là pendant la saison.",
     chatCaption: "Messagerie voyageurs · Chalet Les Sorbiers",
-    chatNote: "Exemple · réponse rédigée par l'IA à partir de la base d'infos locales",
+    chatNote: "Exemple · réponse rédigée automatiquement à partir de la base d'infos locales",
     stats: [
       ["40 %", "des TPE-PME utilisent déjà l'IA"],
       ["19 %", "seulement paient une solution adaptée"],
       ["n°1", "des freins : le manque de temps"],
     ],
     source: "Source : baromètre France Num 2026",
-    offersTitle: "Les offres IA",
+    offersTitle: "Les offres automatisation",
     offersText: "On commence toujours par un appel gratuit pour analyser vos besoins, puis je vous envoie un devis chiffré.",
   },
   web: {
-    title: ["Un site qui", "vous ressemble."],
-    text: "Rapide, soigné, facile à mettre à jour. En français et en anglais si vos clients viennent de loin. Vous gardez la main sur tout.",
+    title: ["Un site qui vous ressemble,", "en ligne en 7 jours."],
+    text: "Rapide, soigné, facile à mettre à jour. Vous commandez en ligne, réglez un acompte, testez le site sur son aperçu et ne payez le solde que quand il vous plaît.",
+    cta: "Commander mon site",
   },
   pricesNote: "Tarifs HT, ajustés après un premier échange.",
   cases: {
@@ -56,12 +58,12 @@ const fr = {
 };
 
 const en: typeof fr = {
-  metaTitle: "Web & AI",
+  metaTitle: "Offers: express websites and automation",
   metaDescription:
-    "Websites and AI integration for businesses in Bourg-Saint-Maurice and the Tarentaise valley: detailed offers, prices and real examples.",
-  label: "Web & AI",
-  title: ["Websites", "& AI", "integration"],
-  intro: "A website people want to book from, and tools that save you hours in peak season. Everything is laid out here, prices included.",
+    "Websites live in 7 days and automation of repetitive tasks for businesses in Bourg-Saint-Maurice and the Tarentaise valley: detailed offers, prices and real examples.",
+  label: "Offers",
+  title: ["Express websites", "&", "automation"],
+  intro: "A website people want to book from, live in 7 days, and automations that give you hours back in peak season. Everything is laid out here, prices included.",
   jumps: [
     { href: "#offres", label: "Offers" },
     { href: "#exemples", label: "Real examples" },
@@ -69,24 +71,25 @@ const en: typeof fr = {
   ],
   offers: "Offers",
   offersMeta: (n: number) => `(${n} offers)`,
-  tabs: { ia: "AI integration", web: "Websites", aria: "Type of offer" },
+  tabs: { ia: "Automation", web: "Websites", aria: "Type of offer" },
   ia: {
-    title: ["AI that works", "for you."],
+    title: ["Repetitive tasks,", "automated."],
     text: "I won't sell you yet another piece of software. I make the ones you already have work, connect the rest, and stay on hand through the season.",
     chatCaption: "Guest messages · Chalet Les Sorbiers",
-    chatNote: "Example · reply written by the AI from the local knowledge base",
+    chatNote: "Example · reply written automatically from the local knowledge base",
     stats: [
       ["40%", "of small businesses in France already use AI"],
       ["19%", "pay for a solution that fits them"],
       ["#1", "obstacle: lack of time"],
     ],
     source: "Source: France Num 2026 survey",
-    offersTitle: "AI offers",
+    offersTitle: "Automation offers",
     offersText: "We always start with a free call to understand your needs, then I send you a costed quote.",
   },
   web: {
-    title: ["A website that", "feels like you."],
-    text: "Fast, polished, easy to update. In English and French if your guests come from far away. You stay in control of everything.",
+    title: ["A website that feels like you,", "live in 7 days."],
+    text: "Fast, polished, easy to update. Order online, pay a deposit, test the website on its preview and only pay the balance once you love it.",
+    cta: "Order my website",
   },
   pricesNote: "Prices exclude VAT and are adjusted after a first conversation.",
   cases: {
@@ -218,6 +221,11 @@ export default async function WebIA({ params }: PageProps<"/[lang]/web-ia">) {
                 <PriceList offers={webOffers} />
                 <Label className="mt-4">{t.pricesNote}</Label>
               </div>
+              <p className="mt-10">
+                <Link href={lp(lang, "/commander")} className="btn-amber">
+                  {t.web.cta}
+                </Link>
+              </p>
             </>
           }
         />

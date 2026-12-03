@@ -50,7 +50,7 @@ describe("adaptateurs Drizzle (PostgreSQL)", { skip: !url && "TEST_DATABASE_URL 
 
   it("les migrations posent les offres et réglages de départ", async () => {
     const offers = await deps.repos.offers.list({ activeOnly: true });
-    assert.deepEqual(offers.map((o) => o.slug), ["page-de-lancement", "site-vitrine", "sur-mesure"]);
+    assert.deepEqual(offers.map((o) => o.slug), ["site-express", "site-vitrine", "sur-mesure"]);
     assert.equal(offers[1]!.priceCents, 99000);
     assert.deepEqual(offers[1]!.includesEn.length, 4);
     assert.equal(offers[2]!.quoteOnly, true);

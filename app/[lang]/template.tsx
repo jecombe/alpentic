@@ -5,22 +5,22 @@ import { localeOf, stripLocale } from "@/lib/i18n";
 
 const namesEn: Record<string, string> = {
   "/": "Alpentic",
-  "/web-ia": "Web & AI",
+  "/web-ia": "Offers",
   "/diagnostic": "Diagnostic",
   "/projets": "Work",
-  "/commander": "Order",
+  "/commander": "Express website",
   "/compte": "Account",
   "/cgv": "Terms",
 };
 
 const names: Record<string, string> = {
   "/": "Alpentic",
-  "/web-ia": "Web & IA",
+  "/web-ia": "Offres",
   "/diagnostic": "Diagnostic",
   "/projets": "Projets",
   "/design-system": "Design system",
   "/identite": "Identité",
-  "/commander": "Commander",
+  "/commander": "Site express",
   "/compte": "Espace client",
   "/admin": "Admin",
   "/cgv": "CGV",

@@ -24,19 +24,19 @@ export function generateStaticParams() {
 
 const meta = {
   fr: {
-    title: "Alpentic — Sites web, agents IA & automatisation à Bourg-Saint-Maurice",
+    title: "Alpentic — Sites web express et automatisations à Bourg-Saint-Maurice",
     description:
-      "Studio basé à Bourg-Saint-Maurice : création de sites web, intégration de l'IA et automatisation pour les entreprises de Savoie.",
-    ogTitle: "Alpentic — Sites web, agents IA & automatisation",
-    ogDescription: "Sites web, intégration IA et automatisations. Basé à Bourg-Saint-Maurice.",
+      "Votre site en ligne en 7 jours, et vos tâches répétitives automatisées. Studio basé à Bourg-Saint-Maurice, pour les entreprises de Savoie.",
+    ogTitle: "Alpentic — Votre site, on s'en occupe. Vos tâches, on les automatise.",
+    ogDescription: "Sites web express et automatisations. Basé à Bourg-Saint-Maurice.",
     ogLocale: "fr_FR",
   },
   en: {
-    title: "Alpentic — Websites, AI agents & automation in the French Alps",
+    title: "Alpentic — Express websites & automation in the French Alps",
     description:
-      "Studio based in Bourg-Saint-Maurice, Savoie: websites, AI integration and automation for hotels, chalets, restaurants and local businesses.",
-    ogTitle: "Alpentic — Websites, AI agents & automation",
-    ogDescription: "Websites, AI integration and automation. Based in Bourg-Saint-Maurice, French Alps.",
+      "Your website live in 7 days, and your repetitive tasks automated. Studio based in Bourg-Saint-Maurice, Savoie, for hotels, chalets, restaurants and local businesses.",
+    ogTitle: "Alpentic — Your website, we've got it. Your busywork, we automate it.",
+    ogDescription: "Express websites and automation. Based in Bourg-Saint-Maurice, French Alps.",
     ogLocale: "en_GB",
   },
 };

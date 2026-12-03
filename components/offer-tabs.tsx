@@ -11,7 +11,7 @@ export default function OfferTabs({
   ia,
   web,
   counts,
-  labels = { ia: "Intégration IA", web: "Sites web", aria: "Type d'offres" },
+  labels = { ia: "Automatisations", web: "Sites web", aria: "Type d'offres" },
 }: {
   ia: React.ReactNode;
   web: React.ReactNode;

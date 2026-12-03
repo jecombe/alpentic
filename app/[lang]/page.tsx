@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import NightScene from "@/components/night-scene";
 import ProximityTitle from "@/components/proximity-title";
@@ -12,33 +13,33 @@ import { caseHours } from "@/lib/night";
 import { isLocale, lp } from "@/lib/i18n";
 
 const fr = {
-  hero: ["Vos clients", "écrivent à 23h.", "Vos agents", "répondent."],
-  intro: "Alpentic conçoit des sites web, des agents IA et des automatisations pour les entreprises de Savoie. Basé à Bourg-Saint-Maurice.",
-  ctaDiag: "Faire le diagnostic gratuit",
-  ctaSee: "Voir ce que je construis",
-  logLabel: "Journal des agents",
+  hero: ["Votre site,", "on s'en occupe.", "Vos tâches,", "on les automatise."],
+  intro: "Un site à créer ou à refaire ? Il est en ligne en 7 jours. Des tâches qui vous prennent des heures chaque semaine ? On les automatise. Pour les entreprises de Savoie, depuis Bourg-Saint-Maurice.",
+  ctaOrder: "Mon site en 7 jours",
+  ctaDiag: "Ce qu'on peut automatiser",
+  logLabel: "Ce qui tourne tout seul cette nuit",
   // Les trois formes que prend la nuée de points, dans l'ordre du scroll
   chapters: [
     {
-      kicker: "Le site",
-      title: ["Un site qui réserve,", "vend et répond."],
-      text: "Rapide, en français et en anglais, pensé pour le téléphone. Réservations, paiement, fiche Google : il travaille même quand la boutique est fermée.",
-      facts: [["dès 490 €", "page de lancement"], ["1 semaine", "pour une première mise en ligne"]],
-      href: "/web-ia#web",
-      cta: "Les offres site web",
+      kicker: "Le site express",
+      title: ["Votre site en ligne", "en 7 jours."],
+      text: "Vous choisissez une offre et réglez un acompte en ligne. Vous suivez la fabrication depuis votre espace, testez le site sur son adresse d'aperçu, et ne payez le solde que quand il vous plaît. Hébergement et mises à jour compris.",
+      facts: [["dès 490 €", "site express"], ["7 jours", "jusqu'à la mise en ligne"]],
+      href: "/commander",
+      cta: "Commander mon site",
     },
     {
-      kicker: "L'agent",
-      title: ["Un agent IA", "formé sur vos infos."],
-      text: "Navettes, forfaits, horaires, tarifs : il répond à vos clients jour et nuit à partir de vos documents, pas d'internet. Quand il ne sait pas, il vous passe la main.",
+      kicker: "Les réponses aux clients",
+      title: ["Vos clients ont leur", "réponse, même à 23h."],
+      text: "Navettes, forfaits, horaires, tarifs : un assistant répond à vos clients jour et nuit, à partir de vos propres infos. Quand il ne sait pas, il vous passe la main.",
       facts: [["dès 790 €", "assistant sur votre site"], ["FR / EN", "et d'autres langues si besoin"]],
       href: "/web-ia#ia",
-      cta: "Les offres IA",
+      cta: "Les offres automatisation",
     },
     {
       kicker: "Les automatisations",
-      title: ["Vos outils se passent", "l'info tout seuls."],
-      text: "Formulaire, devis, relance, facture : chaque demande traverse vos logiciels sans ressaisie. Je relie ce que vous avez déjà avec Make, n8n ou du code sur mesure.",
+      title: ["Les tâches répétitives,", "c'est fini."],
+      text: "Devis, relances, factures, réservations, avis clients : chaque demande traverse vos logiciels sans ressaisie, et les messages se rédigent tout seuls. On relie les outils que vous avez déjà.",
       facts: [["dès 490 €", "par workflow"], ["0", "copier-coller"]],
       href: "/web-ia#exemples",
       cta: "Exemples concrets",
@@ -47,12 +48,12 @@ const fr = {
   night: {
     label: "Exemples concrets",
     title: ["Une nuit", "de saison,", "heure par heure."],
-    text: "Cinq métiers de la vallée, ce qui leur prenait du temps, et ce que l'agent fait maintenant à leur place.",
+    text: "Cinq métiers de la vallée, ce qui leur prenait du temps, et ce qui tourne maintenant tout seul.",
     before: "Avant",
     fix: "Ce que je mets en place",
     goal: "Résultat visé",
     end: "Et votre métier ?",
-    endLink: "Posez la question à l'agent.",
+    endLink: "Faites le diagnostic gratuit.",
   },
   team: {
     label: "Qui est derrière",
@@ -71,32 +72,32 @@ const fr = {
 };
 
 const en: typeof fr = {
-  hero: ["Your guests", "write at 11pm.", "Your agents", "reply."],
-  intro: "Alpentic builds websites, AI agents and automations for businesses in the French Alps. Based in Bourg-Saint-Maurice, Savoie.",
-  ctaDiag: "Take the free diagnostic",
-  ctaSee: "See what I build",
-  logLabel: "Agent log",
+  hero: ["Your website,", "we've got it.", "Your busywork,", "we automate it."],
+  intro: "A website to build or rebuild? It's live in 7 days. Tasks that eat hours every week? We automate them. For businesses across Savoie, from Bourg-Saint-Maurice.",
+  ctaOrder: "My website in 7 days",
+  ctaDiag: "What we can automate",
+  logLabel: "What runs on its own tonight",
   chapters: [
     {
-      kicker: "The website",
-      title: ["A website that books,", "sells and answers."],
-      text: "Fast, in English and French, built for phones. Bookings, payments, Google profile: it keeps working when the shop is closed.",
-      facts: [["from €490", "launch page"], ["1 week", "to go live"]],
-      href: "/web-ia#web",
-      cta: "Website offers",
+      kicker: "The express website",
+      title: ["Your website live", "in 7 days."],
+      text: "Choose an offer and pay a deposit online. Follow the build from your account, test the website on its preview address, and only pay the balance once you love it. Hosting and updates included.",
+      facts: [["from €490", "express website"], ["7 days", "to go live"]],
+      href: "/commander",
+      cta: "Order my website",
     },
     {
-      kicker: "The agent",
-      title: ["An AI agent", "trained on your info."],
-      text: "Shuttles, lift passes, opening hours, prices: it answers your guests day and night from your own documents, not the internet. When it doesn't know, it hands over to you.",
+      kicker: "Answering your guests",
+      title: ["Your guests get", "an answer, even at 11pm."],
+      text: "Shuttles, lift passes, opening hours, prices: an assistant answers your guests day and night, from your own information. When it doesn't know, it hands over to you.",
       facts: [["from €790", "assistant on your website"], ["EN / FR", "and more languages if needed"]],
       href: "/web-ia#ia",
-      cta: "AI offers",
+      cta: "Automation offers",
     },
     {
       kicker: "Automations",
-      title: ["Your tools pass", "information on their own."],
-      text: "Form, quote, follow-up, invoice: every request flows through your software with no retyping. I connect what you already use with Make, n8n or custom code.",
+      title: ["Repetitive tasks,", "gone."],
+      text: "Quotes, follow-ups, invoices, bookings, reviews: every request flows through your software with no retyping, and the messages write themselves. We connect the tools you already use.",
       facts: [["from €490", "per workflow"], ["0", "copy-paste"]],
       href: "/web-ia#exemples",
       cta: "Real examples",
@@ -105,12 +106,12 @@ const en: typeof fr = {
   night: {
     label: "Real examples",
     title: ["One night", "in peak season,", "hour by hour."],
-    text: "Five businesses in the valley, what used to eat their time, and what the agent now does for them.",
+    text: "Five businesses in the valley, what used to eat their time, and what now runs on its own.",
     before: "Before",
     fix: "What I set up",
     goal: "The goal",
     end: "What about your business?",
-    endLink: "Ask the agent.",
+    endLink: "Take the free diagnostic.",
   },
   team: {
     label: "Who's behind it",
@@ -147,12 +148,12 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         <div className="relative -mt-[100lvh]">
           {/* Hero */}
           <header className="flex min-h-svh flex-col justify-end px-[var(--gutter)] pb-10 pt-28">
-            <ProximityTitle lines={t.hero} className="t-display text-[clamp(2.7rem,11.4vw,5rem)] md:text-[clamp(3.6rem,6.9vw,8rem)]" />
+            <ProximityTitle lines={t.hero} className="t-display text-[clamp(2.1rem,9.2vw,5rem)] md:text-[clamp(3.6rem,6.9vw,8rem)]" />
             <div className="mt-10 grid grid-cols-12 items-end gap-x-[var(--gutter)] gap-y-8">
               <p className="hero-rise col-span-12 max-w-md text-lg leading-snug text-chalk/85 md:col-span-5">{t.intro}</p>
               <div className="hero-rise col-span-12 flex flex-wrap gap-3 [animation-delay:1.9s] md:col-span-7 md:justify-end">
-                <a href="#diagnostic" className="btn-amber">{t.ctaDiag}</a>
-                <a href="#site" className="btn-ghost">{t.ctaSee}</a>
+                <Link href={lp(lang, "/commander")} className="btn-amber">{t.ctaOrder}</Link>
+                <a href="#diagnostic" className="btn-ghost">{t.ctaDiag}</a>
               </div>
             </div>
           </header>
@@ -164,7 +165,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             </div>
           </section>
 
-          {/* Chapitres : site, agent, automatisations */}
+          {/* Chapitres : site express, réponses aux clients, automatisations */}
           {t.chapters.map((c, i) => (
             <section
               key={c.kicker}

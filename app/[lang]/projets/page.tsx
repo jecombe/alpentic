@@ -7,7 +7,7 @@ import { alternates, isLocale } from "@/lib/i18n";
 
 const fr = {
   metaTitle: "Projets",
-  metaDescription: "Projets réalisés par Alpentic : sites web, intégrations IA et automatisations.",
+  metaDescription: "Projets réalisés par Alpentic : sites web et automatisations.",
   label: "Projets",
   title: ["Projets", "réalisés"],
   intro: "Ce que j'ai livré pour des entreprises savoyardes. La liste s'allonge au fil des saisons.",
@@ -24,7 +24,7 @@ const fr = {
 
 const en: typeof fr = {
   metaTitle: "Work",
-  metaDescription: "Projects delivered by Alpentic: websites, AI integrations and automations in the French Alps.",
+  metaDescription: "Projects delivered by Alpentic: websites and automations in the French Alps.",
   label: "Work",
   title: ["Selected", "work"],
   intro: "What I've delivered for businesses in Savoie. The list grows season after season.",

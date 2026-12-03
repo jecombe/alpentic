@@ -13,8 +13,9 @@ const T = {
   fr: {
     links: [
       { href: "/", label: "Accueil" },
-      { href: "/web-ia", label: "Web & IA" },
-      { href: "/diagnostic", label: "Diagnostic IA" },
+      { href: "/commander", label: "Site express" },
+      { href: "/web-ia", label: "Offres" },
+      { href: "/diagnostic", label: "Diagnostic" },
       { href: "/projets", label: "Projets" },
       { href: "/compte", label: "Espace client" },
     ],
@@ -31,8 +32,9 @@ const T = {
   en: {
     links: [
       { href: "/", label: "Home" },
-      { href: "/web-ia", label: "Web & AI" },
-      { href: "/diagnostic", label: "AI diagnostic" },
+      { href: "/commander", label: "Express website" },
+      { href: "/web-ia", label: "Offers" },
+      { href: "/diagnostic", label: "Diagnostic" },
       { href: "/projets", label: "Work" },
       { href: "/compte", label: "Account" },
     ],

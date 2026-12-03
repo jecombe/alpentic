@@ -31,7 +31,7 @@ export default function AgentLog({ className = "", locale }: { className?: strin
         </span>
         {locale === "en" ? "Tonight in the valley (simulation)" : "Cette nuit, dans la vallée (simulation)"}
       </p>
-      <ol className="mt-4 space-y-3" aria-label={locale === "en" ? "Examples of what agents do during one night" : "Exemples d'actions d'agents pendant une nuit"}>
+      <ol className="mt-4 space-y-3" aria-label={locale === "en" ? "Examples of what runs on its own during one night" : "Exemples de ce qui tourne tout seul pendant une nuit"}>
         {rows.map(({ n, entry }, k) => (
           <li
             key={n}

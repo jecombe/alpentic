@@ -11,12 +11,12 @@ const T = {
     button: ["Écrire", "un message"],
     subject: "Nouveau%20projet",
     columns: [
-      { q: "Un site, un projet IA ?", label: "Écrivez-moi", mail: "Nouveau%20projet", value: EMAIL },
-      { q: "Pas sûr de ce qu'il vous faut ?", label: "Faites le diagnostic IA", page: "/diagnostic", value: "Appel découverte offert" },
+      { q: "Un site, une tâche à automatiser ?", label: "Écrivez-moi", mail: "Nouveau%20projet", value: EMAIL },
+      { q: "Pas sûr de ce qu'il vous faut ?", label: "Faites le diagnostic gratuit", page: "/diagnostic", value: "Appel découverte offert" },
       { q: "Passer à l'atelier ?", label: "Sur rendez-vous", mail: "Rendez-vous", value: "Bourg-Saint-Maurice" },
     ],
     footer: "Pied de page",
-    links: [["/", "Accueil"], ["/web-ia", "Web & IA"], ["/diagnostic", "Diagnostic IA"], ["/projets", "Projets"]],
+    links: [["/", "Accueil"], ["/commander", "Site express"], ["/web-ia", "Offres"], ["/diagnostic", "Diagnostic"], ["/projets", "Projets"]],
     time: "Heure locale",
   },
   en: {
@@ -24,12 +24,12 @@ const T = {
     button: ["Send", "a message"],
     subject: "New%20project",
     columns: [
-      { q: "A website, an AI project?", label: "Email me", mail: "New%20project", value: EMAIL },
-      { q: "Not sure what you need?", label: "Take the AI diagnostic", page: "/diagnostic", value: "Free discovery call" },
+      { q: "A website, a task to automate?", label: "Email me", mail: "New%20project", value: EMAIL },
+      { q: "Not sure what you need?", label: "Take the free diagnostic", page: "/diagnostic", value: "Free discovery call" },
       { q: "Drop by the studio?", label: "By appointment", mail: "Meeting", value: "Bourg-Saint-Maurice" },
     ],
     footer: "Footer",
-    links: [["/", "Home"], ["/web-ia", "Web & AI"], ["/diagnostic", "AI diagnostic"], ["/projets", "Work"]],
+    links: [["/", "Home"], ["/commander", "Express website"], ["/web-ia", "Offers"], ["/diagnostic", "Diagnostic"], ["/projets", "Work"]],
     time: "Local time",
   },
 };

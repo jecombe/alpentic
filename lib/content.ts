@@ -11,10 +11,10 @@ export type Offer = {
 
 export const webOffers: Offer[] = [
   {
-    name: "Page de lancement",
+    name: "Site express",
     price: "490 €",
-    pitch: "Pour lancer une activité, une saison ou un événement.",
-    includes: ["Une page sur mesure", "Formulaire de contact", "Adaptée au mobile", "En ligne en une semaine"],
+    pitch: "Une page sur mesure, en ligne en 7 jours. Pour lancer une activité, une saison ou un événement.",
+    includes: ["Une page sur mesure", "Formulaire de contact", "Adaptée au mobile", "Commandé en ligne, en ligne en 7 jours"],
   },
   {
     name: "Site vitrine",
@@ -38,7 +38,7 @@ export const webOffers: Offer[] = [
 ];
 
 export const iaPillars = [
-  { t: "Je fais marcher vos outils", d: "Lodgify, Zenchef, Obat… La plupart de vos logiciels ont déjà de l'IA. Je l'active, je la configure et je la teste avec vous." },
+  { t: "Je fais marcher vos outils", d: "Lodgify, Zenchef, Obat… Vos logiciels savent déjà faire bien plus que ce que vous en utilisez. J'active leurs fonctions automatiques, je les règle et je les teste avec vous." },
   { t: "Je connecte le reste", d: "Vos outils ne se parlent pas entre eux. Je les relie pour que l'info passe toute seule, du formulaire à la facture." },
   { t: "Je me déplace en Savoie", d: "Basé à Bourg-Saint-Maurice, je viens chez vous pour régler et dépanner. Un interlocuteur qui connaît votre saison, pas un ticket support." },
 ];
@@ -54,7 +54,7 @@ export const iaOffers: Offer[] = [
   {
     name: "Mise en place",
     price: "290 €+",
-    pitch: "J'active l'IA des logiciels que vous payez déjà.",
+    pitch: "J'active les fonctions automatiques des logiciels que vous payez déjà.",
     includes: ["Réglage de vos outils actuels", "Vos infos locales en français et en anglais", "Tests avec vous", "Prise en main"],
   },
   {
@@ -82,7 +82,7 @@ export const cases = [
     who: "Conciergerie",
     size: "12 chalets",
     before: "40 messages par jour en saison. Le code wifi, la navette, l'heure d'arrivée… et des réponses envoyées à 23h.",
-    fix: "J'active l'IA du logiciel de réservation déjà en place et je lui écris une base d'infos locales : navettes, forfaits, ESF, parkings, numéros utiles. Messages d'arrivée et de départ automatiques.",
+    fix: "J'active les réponses automatiques du logiciel de réservation déjà en place et je lui écris une base d'infos locales : navettes, forfaits, ESF, parkings, numéros utiles. Messages d'arrivée et de départ automatiques.",
     goal: "La majorité des questions traitées sans vous, en anglais comme en français.",
     tools: ["Lodgify / Hostaway", "Base locale FR/EN", "WhatsApp"],
   },
@@ -98,9 +98,9 @@ export const cases = [
     who: "Restaurant",
     size: "60 couverts",
     before: "Carte en français seulement, avis Google sans réponse depuis des mois, réservations prises au téléphone pendant le service.",
-    fix: "Carte traduite et tenue à jour en 4 langues. Chaque lundi, des brouillons de réponse aux avis à valider en 5 minutes. Le standard IA activé sur l'outil de réservation existant.",
+    fix: "Carte traduite et tenue à jour en 4 langues. Chaque lundi, des brouillons de réponse aux avis à valider en 5 minutes. Le standard automatique activé sur l'outil de réservation existant.",
     goal: "Plus d'appels pendant le service, des avis qui ont tous une réponse.",
-    tools: ["Zenchef / TheFork", "Google Business", "Traduction IA"],
+    tools: ["Zenchef / TheFork", "Google Business", "Traduction auto"],
   },
   {
     who: "Artisan",
@@ -131,10 +131,10 @@ export const steps = [
 
 const webOffersEn: Offer[] = [
   {
-    name: "Launch page",
+    name: "Express website",
     price: "€490",
-    pitch: "To launch a business, a season or an event.",
-    includes: ["One custom page", "Contact form", "Mobile-ready", "Live within a week"],
+    pitch: "One custom page, live in 7 days. To launch a business, a season or an event.",
+    includes: ["One custom page", "Contact form", "Mobile-ready", "Ordered online, live in 7 days"],
   },
   {
     name: "Business website",
@@ -158,7 +158,7 @@ const webOffersEn: Offer[] = [
 ];
 
 const iaPillarsEn: typeof iaPillars = [
-  { t: "I make your tools work", d: "Lodgify, Zenchef, Obat… Most of your software already includes AI. I switch it on, set it up and test it with you." },
+  { t: "I make your tools work", d: "Lodgify, Zenchef, Obat… Your software can already do far more than you use it for. I switch on its automatic features, set them up and test them with you." },
   { t: "I connect the rest", d: "Your tools don't talk to each other. I link them so information flows on its own, from the enquiry form to the invoice." },
   { t: "I come to you in Savoie", d: "Based in Bourg-Saint-Maurice, I come over to set things up and fix them. Someone who knows your season, not a support ticket." },
 ];
@@ -174,7 +174,7 @@ const iaOffersEn: Offer[] = [
   {
     name: "Setup",
     price: "€290+",
-    pitch: "I switch on the AI in the software you already pay for.",
+    pitch: "I switch on the automatic features of the software you already pay for.",
     includes: ["Your current tools configured", "Your local info in English and French", "Tested with you", "Hands-on training"],
   },
   {
@@ -202,7 +202,7 @@ const casesEn: typeof cases = [
     who: "Concierge service",
     size: "12 chalets",
     before: "40 messages a day in peak season. The wifi code, the shuttle, check-in time… and replies sent at 11pm.",
-    fix: "I switch on the AI in the booking software already in place and write it a local knowledge base: shuttles, lift passes, ski school, parking, useful numbers. Automatic arrival and departure messages.",
+    fix: "I switch on automatic replies in the booking software already in place and write it a local knowledge base: shuttles, lift passes, ski school, parking, useful numbers. Automatic arrival and departure messages.",
     goal: "Most questions handled without you, in English as well as French.",
     tools: ["Lodgify / Hostaway", "Local FR/EN knowledge base", "WhatsApp"],
   },
@@ -218,9 +218,9 @@ const casesEn: typeof cases = [
     who: "Restaurant",
     size: "60 covers",
     before: "Menu in French only, Google reviews unanswered for months, bookings taken by phone during service.",
-    fix: "Menu translated and kept up to date in 4 languages. Every Monday, draft replies to reviews to approve in 5 minutes. The AI phone assistant switched on in the existing booking tool.",
+    fix: "Menu translated and kept up to date in 4 languages. Every Monday, draft replies to reviews to approve in 5 minutes. The automatic phone assistant switched on in the existing booking tool.",
     goal: "No more calls during service, every review answered.",
-    tools: ["Zenchef / TheFork", "Google Business", "AI translation"],
+    tools: ["Zenchef / TheFork", "Google Business", "Auto translation"],
   },
   {
     who: "Tradesman",
