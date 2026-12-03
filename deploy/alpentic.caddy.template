@@ -1,5 +1,5 @@
 # Tableau de bord de prospection Alpentic, sur le Caddy partagé du serveur (/opt/edge).
-# Rendu par le déploiement dans /opt/edge/sites/alpentic.caddy à partir de DASHBOARD_DOMAIN.
+# Rendu par le déploiement dans /opt/edge/sites/alpentic.caddy à partir de DASHBOARD_DOMAIN et SITE_DOMAIN.
 __DASHBOARD_DOMAIN__ {
 	encode zstd gzip
 	header {
@@ -14,4 +14,25 @@ __DASHBOARD_DOMAIN__ {
 		max_size 64KB
 	}
 	reverse_proxy alpentic-prospect:8080
+}
+
+# Le site public et l'espace client
+__SITE_DOMAIN__ {
+	encode zstd gzip
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+	request_body {
+		max_size 4MB
+	}
+	reverse_proxy alpentic-web:3000
+}
+
+# www → domaine nu
+www.__SITE_DOMAIN__ {
+	redir https://__SITE_DOMAIN__{uri} permanent
 }

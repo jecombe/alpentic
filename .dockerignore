@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+.github
+.vercel
+.env*
+.playwright-mcp
+prospect
+deploy
+test
+*.md
+!README.md

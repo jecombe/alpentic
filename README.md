@@ -6,7 +6,7 @@ Ce dépôt contient deux choses :
 
 | Dossier | Quoi | Où ça tourne |
 |---|---|---|
-| `/` | Le site (Next.js 16) | Vercel |
+| `/` | Le site (Next.js 16) et l'espace client | Le VPS, avec Docker |
 | `prospect/` | L'agent de prospection : collecte, étude par Claude, bot Telegram, tableau de bord | Un VPS, avec Docker |
 
 ## Le site
@@ -16,7 +16,32 @@ npm install
 npm run dev
 ```
 
-Le chat de diagnostic appelle Claude via Vercel AI Gateway. Pour le déployer, relie ce dépôt à un projet Vercel : chaque push sur `main` met le site en ligne.
+Le chat de diagnostic appelle Claude via Vercel AI Gateway (clé `AI_GATEWAY_API_KEY`). Chaque push sur `main` teste, construit l'image Docker du site et la déploie sur le VPS, à côté de la prospection.
+
+## L'espace client (commande de sites)
+
+Un client crée son compte, choisit une offre, paie un **acompte** (Stripe), suit la fabrication, teste son site sur une **adresse d'aperçu** une fois livré, puis paie le **solde** : le site passe alors en ligne. Les offres, les prix, l'acompte et la TVA se règlent dans `/admin`.
+
+Architecture hexagonale, dans `shop/` :
+
+| Dossier | Rôle |
+|---|---|
+| `shop/domain` | Règles métier pures : prix, acompte et solde, cycle de vie d'une commande |
+| `shop/ports` | Interfaces dont les cas d'usage ont besoin (dépôts, paiement, e-mail, horloge…) |
+| `shop/application` | Cas d'usage : comptes, commandes, paiements, admin |
+| `shop/adapters` | Implémentations : Drizzle (PostgreSQL), Stripe, Resend, scrypt |
+| `shop/testing` | Faux en mémoire de tous les ports, pour les tests unitaires |
+| `shop/container.ts` | Seul endroit qui assemble les adaptateurs réels |
+
+Les pages (`app/[lang]/compte`, `commander`, `admin`) et les routes (`app/api/stripe/webhook`, `app/api/compte/verifier`) ne font qu'appeler les cas d'usage.
+
+```bash
+docker run -d --name alpentic-pg -e POSTGRES_PASSWORD=test -p 54329:5432 postgres:18-alpine
+TEST_DATABASE_URL=postgres://postgres:test@localhost:54329/postgres npm test   # unitaires + Drizzle
+npm run db:generate   # après un changement de shop/adapters/drizzle/schema.ts
+```
+
+En local, sans `RESEND_API_KEY`, les e-mails (liens de vérification compris) s'affichent dans le terminal. Le premier compte admin : mets ton adresse dans `ADMIN_EMAILS`, inscris-toi, puis clique sur le lien de vérification.
 
 ## L'agent de prospection
 

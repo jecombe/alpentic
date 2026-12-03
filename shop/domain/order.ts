@@ -1,0 +1,150 @@
+import { ShopError } from "./errors.ts";
+import { split, type Split } from "./money.ts";
+
+// Cycle de vie d'une commande :
+//   quote_requested ─(prix fixé)→ pending_deposit ─(acompte payé)→ in_progress
+//   in_progress ─(livré, aperçu en ligne)→ delivered ─(solde payé)→ completed
+//   delivered ─(retouches demandées)→ in_progress
+//   tout état non terminé → cancelled
+export type OrderStatus = "quote_requested" | "pending_deposit" | "in_progress" | "delivered" | "completed" | "cancelled";
+export type DomainMode = "own" | "buy" | "later";
+export type PaymentKind = "deposit" | "balance";
+
+export type Order = {
+  id: string;
+  number: string;
+  userId: string;
+  offerId: string;
+  offerNameFr: string;
+  offerNameEn: string;
+  status: OrderStatus;
+  projectName: string;
+  brief: string;
+  domainMode: DomainMode;
+  domain: string | null;
+  // Hors taxes. Null tant qu'un devis n'est pas chiffré.
+  priceCents: number | null;
+  depositPct: number;
+  vatRate: number;
+  hostingMonthlyCents: number;
+  previewHost: string;
+  previewUrl: string | null;
+  termsAcceptedAt: Date;
+  withdrawalWaiverAt: Date | null;
+  adminNote: string;
+  deliveredAt: Date | null;
+  completedAt: Date | null;
+  cancelledAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export const TERMINAL: readonly OrderStatus[] = ["completed", "cancelled"];
+
+const TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
+  quote_requested: ["pending_deposit", "cancelled"],
+  pending_deposit: ["in_progress", "cancelled"],
+  in_progress: ["delivered", "cancelled"],
+  delivered: ["completed", "in_progress", "cancelled"],
+  completed: [],
+  cancelled: [],
+};
+
+export const canTransition = (from: OrderStatus, to: OrderStatus) => TRANSITIONS[from].includes(to);
+
+export function assertTransition(from: OrderStatus, to: OrderStatus) {
+  if (!canTransition(from, to)) throw new ShopError("invalid_transition");
+}
+
+// Le client peut annuler tant qu'il n'a rien payé
+export const clientCanCancel = (o: Pick<Order, "status">) => o.status === "quote_requested" || o.status === "pending_deposit";
+
+export function amounts(o: Pick<Order, "priceCents" | "vatRate" | "depositPct">): Split | null {
+  return o.priceCents ? split(o.priceCents, o.vatRate, o.depositPct) : null;
+}
+
+// Ce que le client doit payer maintenant, s'il doit quelque chose
+export function amountDue(o: Order): { kind: PaymentKind; cents: number } | null {
+  const a = amounts(o);
+  if (!a) return null;
+  if (o.status === "pending_deposit") return { kind: "deposit", cents: a.deposit };
+  if (o.status === "delivered" && a.balance > 0) return { kind: "balance", cents: a.balance };
+  return null;
+}
+
+// Statut atteint une fois un paiement encaissé
+export const statusAfterPayment = (kind: PaymentKind): OrderStatus => (kind === "deposit" ? "in_progress" : "completed");
+export const statusBeforePayment = (kind: PaymentKind): OrderStatus => (kind === "deposit" ? "pending_deposit" : "delivered");
+
+const DOMAIN_RE = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+export function normalizeDomain(input: string | null | undefined): string | null {
+  const d = (input ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .replace(/\/.*$/, "");
+  if (!d) return null;
+  if (!DOMAIN_RE.test(d)) throw new ShopError("invalid_domain", "domain");
+  return d;
+}
+
+export function slugify(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40)
+    .replace(/-+$/, "");
+}
+
+// AL-2026-0042
+export const orderNumber = (year: number, seq: number) => `AL-${year}-${String(seq).padStart(4, "0")}`;
+
+// chalet-les-cimes-0042.apercu.alpentic.com : lisible pour le client, unique grâce au numéro
+export function previewHostFor(projectName: string, seq: number, previewDomain: string): string {
+  const base = slugify(projectName) || "site";
+  return `${base}-${String(seq).padStart(4, "0")}.${previewDomain}`;
+}
+
+export type OrderRequest = {
+  projectName: string;
+  brief: string;
+  domainMode: DomainMode;
+  domain: string | null;
+  acceptTerms: boolean;
+  waiveWithdrawal: boolean;
+};
+
+export function validateOrderRequest(r: OrderRequest) {
+  const projectName = r.projectName.trim().slice(0, 120);
+  if (projectName.length < 2) throw new ShopError("project_name_required", "projectName");
+  const brief = r.brief.trim();
+  if (brief.length > 5000) throw new ShopError("brief_too_long", "brief");
+  const domainMode: DomainMode = r.domainMode === "own" || r.domainMode === "buy" ? r.domainMode : "later";
+  const domain = domainMode === "later" ? null : normalizeDomain(r.domain);
+  if (domainMode !== "later" && !domain) throw new ShopError("invalid_domain", "domain");
+  if (!r.acceptTerms) throw new ShopError("terms_required", "acceptTerms");
+  return { projectName, brief, domainMode, domain, waiveWithdrawal: !!r.waiveWithdrawal };
+}
+
+// Particulier sans renonciation expresse : les travaux ne commencent qu'après 14 jours
+export const WITHDRAWAL_DAYS = 14;
+export function workCanStartOn(o: Pick<Order, "createdAt" | "withdrawalWaiverAt">, customerKind: "pro" | "particulier"): Date {
+  if (customerKind === "pro" || o.withdrawalWaiverAt) return o.createdAt;
+  return new Date(o.createdAt.getTime() + WITHDRAWAL_DAYS * 864e5);
+}
+
+export function validatePreviewUrl(url: string): string {
+  const u = url.trim();
+  try {
+    const parsed = new URL(u);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error();
+    return parsed.toString();
+  } catch {
+    throw new ShopError("preview_url_required", "previewUrl");
+  }
+}

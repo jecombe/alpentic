@@ -1,0 +1,153 @@
+import { ShopError } from "../domain/errors.ts";
+import { split } from "../domain/money.ts";
+import type { Offer } from "../domain/offer.ts";
+import {
+  amountDue,
+  amounts,
+  assertTransition,
+  clientCanCancel,
+  orderNumber,
+  previewHostFor,
+  validateOrderRequest,
+  type Order,
+  type OrderRequest,
+} from "../domain/order.ts";
+import type { Payment } from "../domain/payment.ts";
+import type { User } from "../domain/user.ts";
+import type { Deps } from "../ports/index.ts";
+import { adminMail, cancelledMail } from "./notifications.ts";
+
+const accountUrl = (d: Deps, l: "fr" | "en", orderId?: string) =>
+  `${d.config.baseUrl}${l === "en" ? "/en" : ""}/compte${orderId ? `/commandes/${orderId}` : ""}`;
+export const adminOrderUrl = (d: Deps, orderId: string) => `${d.config.baseUrl}/admin/commandes/${orderId}`;
+
+export type CatalogEntry = Offer & { depositPct: number; totalCents: number; depositCents: number };
+
+// Offres en vente, avec le total TTC et l'acompte calculés selon les réglages du moment
+export async function catalog(d: Deps): Promise<{ offers: CatalogEntry[]; ordersOpen: boolean; vatRate: number }> {
+  const [offers, settings] = await Promise.all([d.repos.offers.list({ activeOnly: true }), d.repos.settings.get()]);
+  return {
+    ordersOpen: settings.ordersOpen,
+    vatRate: settings.vatRate,
+    offers: offers.map((o) => {
+      const pct = o.depositPct ?? settings.depositPct;
+      const s = split(o.priceCents, settings.vatRate, pct);
+      return { ...o, depositPct: pct, totalCents: s.total, depositCents: s.deposit };
+    }),
+  };
+}
+
+export async function placeOrder(d: Deps, user: User, offerSlug: string, req: OrderRequest): Promise<Order> {
+  const r = validateOrderRequest(req);
+  const order = await d.tx(async (repos) => {
+    const settings = await repos.settings.get();
+    if (!settings.ordersOpen) throw new ShopError("orders_closed");
+    const offer = await repos.offers.bySlug(offerSlug);
+    if (!offer || !offer.active) throw new ShopError("offer_unavailable");
+    const seq = await repos.orders.nextSequence();
+    const now = d.clock.now();
+    const o = await repos.orders.create({
+      number: orderNumber(now.getFullYear(), seq),
+      userId: user.id,
+      offerId: offer.id,
+      offerNameFr: offer.nameFr,
+      offerNameEn: offer.nameEn,
+      // Sur devis : Jérémy fixe le prix avant que l'acompte soit demandé
+      status: offer.quoteOnly ? "quote_requested" : "pending_deposit",
+      projectName: r.projectName,
+      brief: r.brief,
+      domainMode: r.domainMode,
+      domain: r.domain,
+      priceCents: offer.quoteOnly ? null : offer.priceCents,
+      depositPct: offer.depositPct ?? settings.depositPct,
+      vatRate: settings.vatRate,
+      hostingMonthlyCents: offer.hostingMonthlyCents,
+      previewHost: previewHostFor(r.projectName, seq, settings.previewDomain),
+      termsAcceptedAt: now,
+      withdrawalWaiverAt: user.kind === "particulier" && r.waiveWithdrawal ? now : null,
+    });
+    await repos.audit.record({ actorId: user.id, orderId: o.id, action: "order.placed", data: { offer: offer.slug } });
+    return o;
+  });
+  await d.mailer.send(
+    adminMail(
+      d.config.notifyEmail,
+      `${order.status === "quote_requested" ? "Demande de devis" : "Nouvelle commande"} ${order.number}`,
+      [`${user.name}${user.company ? ` (${user.company})` : ""} <${user.email}>`, `${order.offerNameFr} · ${order.projectName}`, "", order.brief || "(pas de description)"],
+      adminOrderUrl(d, order.id),
+    ),
+  );
+  return order;
+}
+
+async function ownOrder(d: Deps, user: User, orderId: string): Promise<Order> {
+  const o = await d.repos.orders.byId(orderId);
+  // Même réponse pour « n'existe pas » et « pas à vous »
+  if (!o || o.userId !== user.id) throw new ShopError("not_found");
+  return o;
+}
+
+export async function myOrders(d: Deps, user: User): Promise<Order[]> {
+  return d.repos.orders.listByUser(user.id);
+}
+
+export async function myOrder(d: Deps, user: User, orderId: string): Promise<{ order: Order; payments: Payment[] }> {
+  const order = await ownOrder(d, user, orderId);
+  return { order, payments: await d.repos.payments.listByOrder(order.id) };
+}
+
+// Ouvre (ou rouvre) la page de paiement de l'étape en cours : acompte ou solde
+export async function startPayment(d: Deps, user: User, orderId: string): Promise<string> {
+  const order = await ownOrder(d, user, orderId);
+  const due = amountDue(order);
+  if (!due) throw new ShopError("nothing_to_pay");
+
+  const open = await d.repos.payments.openFor(order.id, due.kind);
+  if (open?.providerSessionId && open.amountCents === due.cents) {
+    const url = await d.payments.openCheckoutUrl(open.providerSessionId);
+    if (url) return url;
+    await d.repos.payments.update(open.id, { status: "expired" });
+  }
+
+  // Relu en base : l'objet `user` de la requête peut dater d'avant un premier paiement
+  let customerId = (await d.repos.users.byId(user.id))?.stripeCustomerId ?? null;
+  if (!customerId) {
+    customerId = await d.payments.ensureCustomer(user);
+    await d.repos.users.setStripeCustomerId(user.id, customerId);
+  }
+
+  const l = user.locale;
+  const back = accountUrl(d, l, order.id);
+  const label =
+    l === "en"
+      ? `${due.kind === "deposit" ? `Deposit (${order.depositPct}%)` : "Balance"} · ${order.offerNameEn} · ${order.projectName}`
+      : `${due.kind === "deposit" ? `Acompte (${order.depositPct} %)` : "Solde"} · ${order.offerNameFr} · ${order.projectName}`;
+  const session = await d.payments.createCheckout({
+    customerId,
+    orderId: order.id,
+    orderNumber: order.number,
+    kind: due.kind,
+    amountCents: due.cents,
+    description: label,
+    locale: l,
+    successUrl: `${back}?paiement=ok`,
+    cancelUrl: `${back}?paiement=annule`,
+  });
+  await d.repos.payments.create({ orderId: order.id, kind: due.kind, amountCents: due.cents, providerSessionId: session.sessionId });
+  await d.repos.audit.record({ actorId: user.id, orderId: order.id, action: "payment.started", data: { kind: due.kind, cents: due.cents } });
+  return session.url;
+}
+
+export async function cancelByClient(d: Deps, user: User, orderId: string): Promise<Order> {
+  const order = await ownOrder(d, user, orderId);
+  if (!clientCanCancel(order)) throw new ShopError("invalid_transition");
+  assertTransition(order.status, "cancelled");
+  const updated = await d.repos.orders.update(order.id, { status: "cancelled", cancelledAt: d.clock.now() }, order.status);
+  if (!updated) throw new ShopError("invalid_transition");
+  await d.repos.audit.record({ actorId: user.id, orderId: order.id, action: "order.cancelled_by_client" });
+  await d.mailer.send(cancelledMail(user.email, user.name, updated, user.locale));
+  await d.mailer.send(adminMail(d.config.notifyEmail, `Commande annulée par le client ${order.number}`, [`${user.name} <${user.email}>`, order.projectName], adminOrderUrl(d, order.id)));
+  return updated;
+}
+
+export { amounts };

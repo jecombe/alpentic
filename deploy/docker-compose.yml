@@ -21,6 +21,25 @@ services:
       retries: 10
     # Pas de port publié : la base n'est joignable que depuis les autres conteneurs
 
+  # Le site et l'espace client (Next.js). Les migrations Drizzle s'appliquent au démarrage.
+  web:
+    image: ghcr.io/jecombe/alpentic-web:${TAG:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://alpentic:${POSTGRES_PASSWORD}@db:5432/alpentic
+      PUBLIC_SITE_URL: https://${SITE_DOMAIN:?SITE_DOMAIN manquant dans .env}
+      TZ: Europe/Paris
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      default:
+      edge:
+        # Nom sous lequel le Caddy partagé joint le site
+        aliases: [alpentic-web]
+    mem_limit: 768m
+
   prospect:
     image: ghcr.io/jecombe/alpentic-prospect:${TAG:-latest}
     restart: unless-stopped

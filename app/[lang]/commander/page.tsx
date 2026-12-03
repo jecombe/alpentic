@@ -1,0 +1,175 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { catalog, type CatalogEntry } from "@/shop/application/orders";
+import { formatEur } from "@/shop/domain/money";
+import { AccountHeader, Loading, Notice } from "@/components/shop/account-header";
+import { Check, Field, Radio, TextArea } from "@/components/shop/fields";
+import { ActionForm } from "@/components/shop/form";
+import { placeOrderAction } from "../compte/actions";
+import { getUser, pageDeps } from "@/lib/shop-session";
+import { shopText } from "@/lib/shop-i18n";
+import { alternates, isLocale, lp, type Locale } from "@/lib/i18n";
+
+export async function generateMetadata({ params }: PageProps<"/[lang]/commander">): Promise<Metadata> {
+  const { lang } = await params;
+  const l = isLocale(lang) ? lang : "fr";
+  return { title: shopText(l).place.title, alternates: alternates("/commander", l) };
+}
+
+// Dépend de la session : rendu à la requête
+export const instant = false;
+
+export default async function OrderPage({ params, searchParams }: PageProps<"/[lang]/commander">) {
+  const { lang } = await params;
+  const l = isLocale(lang) ? lang : "fr";
+  return (
+    <main className="min-h-svh px-[var(--gutter)] pb-[var(--section)] pt-32 sm:pt-40">
+      <div className="mx-auto max-w-5xl">
+        <Suspense fallback={<Loading l={l} />}>
+          <Content l={l} searchParams={searchParams} />
+        </Suspense>
+      </div>
+    </main>
+  );
+}
+
+async function Content({ l, searchParams }: { l: Locale; searchParams: PageProps<"/[lang]/commander">["searchParams"] }) {
+  const t = shopText(l);
+  const p = t.place;
+  const [user, cat, sp] = await Promise.all([getUser(), pageDeps().then(catalog), searchParams]);
+  const chosen = cat.offers.find((o) => o.slug === sp.offre);
+
+  return (
+    <>
+      <AccountHeader l={l} user={user} title={p.title} intro={p.intro} current="order" />
+      {!cat.ordersOpen && <Notice tone="warn">{p.closed}</Notice>}
+
+      {!chosen ? (
+        <>
+          <ul className="grid gap-[var(--gutter)] md:grid-cols-3">
+            {cat.offers.map((o) => (
+              <li key={o.id}>
+                <OfferCard o={o} l={l} vat={cat.vatRate} href={cat.ordersOpen ? `${lp(l, "/commander")}?offre=${o.slug}` : null} />
+              </li>
+            ))}
+          </ul>
+          <section className="mt-16 border-t border-rule pt-4">
+            <h2 className="t-label text-muted">{p.howTitle}</h2>
+            <ol className="mt-6 grid gap-6 md:grid-cols-3">
+              {p.how.map((s, i) => (
+                <li key={i} className="flex gap-4">
+                  <span className="t-h3 text-muted tabular-nums">{i + 1}</span>
+                  <p className="pt-1">{s}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </>
+      ) : (
+        <div className="grid gap-x-[var(--gutter)] gap-y-10 md:grid-cols-12">
+          <aside className="md:col-span-4">
+            <p className="t-label text-muted">{p.chosen}</p>
+            <div className="mt-3">
+              <OfferCard o={chosen} l={l} vat={cat.vatRate} href={null} />
+            </div>
+            <Link href={lp(l, "/commander")} className="link-u mt-4 inline-block text-[0.95rem]">
+              ← {p.change}
+            </Link>
+          </aside>
+          <div className="md:col-span-8">
+            {!user ? (
+              <div className="rounded-[6px] bg-chalk p-6 sm:p-8">
+                <p>{p.loginFirst}</p>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <Link
+                    href={`${lp(l, "/compte/inscription")}?suite=${encodeURIComponent(`${lp(l, "/commander")}?offre=${chosen.slug}`)}`}
+                    className="inline-flex min-h-12 items-center rounded-full bg-ink px-6 font-medium text-chalk"
+                  >
+                    {t.login.signup}
+                  </Link>
+                  <Link
+                    href={`${lp(l, "/compte/connexion")}?suite=${encodeURIComponent(`${lp(l, "/commander")}?offre=${chosen.slug}`)}`}
+                    className="inline-flex min-h-12 items-center rounded-full px-6 font-medium ring-1 ring-rule"
+                  >
+                    {t.login.submit}
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <ActionForm action={placeOrderAction.bind(null, l, chosen.slug)} submit={chosen.quoteOnly ? p.submitQuote : p.submitPay} tone="signal" className="space-y-6">
+                <Field label={p.projectName} name="projectName" placeholder={p.projectPlaceholder} required minLength={2} maxLength={120} />
+                <TextArea label={p.brief} name="brief" placeholder={p.briefPlaceholder} maxLength={5000} />
+                <fieldset>
+                  <legend className="t-label">{p.domainTitle}</legend>
+                  <div className="mt-2 grid gap-2">
+                    <Radio name="domainMode" value="own" defaultChecked>
+                      {p.own}
+                    </Radio>
+                    <Radio name="domainMode" value="buy">
+                      {p.buy}
+                    </Radio>
+                    <Radio name="domainMode" value="later">
+                      {p.later}
+                    </Radio>
+                  </div>
+                  <Field label={p.domain} name="domain" placeholder={p.domainPlaceholder} autoCapitalize="none" className="mt-4 [form:has(input[value=later]:checked)_&]:hidden" />
+                </fieldset>
+                <div className="space-y-3 border-t border-rule pt-5">
+                  {user.kind === "particulier" && (
+                    <Check name="waiveWithdrawal">
+                      {p.waiver} <span className="block text-[0.85rem] text-muted">{p.waiverHint}</span>
+                    </Check>
+                  )}
+                  <Check name="acceptTerms" required>
+                    {p.terms}{" "}
+                    <Link href={lp(l, "/cgv")} target="_blank" className="link-u">
+                      {p.termsLink}
+                    </Link>
+                  </Check>
+                </div>
+              </ActionForm>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function OfferCard({ o, l, vat, href }: { o: CatalogEntry; l: Locale; vat: number; href: string | null }) {
+  const p = shopText(l).place;
+  const name = l === "en" ? o.nameEn : o.nameFr;
+  const body = (
+    <>
+      <p className="t-h3">{name}</p>
+      <p className="mt-2 text-[0.97rem] text-muted">{l === "en" ? o.pitchEn : o.pitchFr}</p>
+      <p className="mt-6 tabular-nums">
+        {o.quoteOnly && <span className="t-label mr-2 text-muted">{p.from}</span>}
+        <span className="font-serif text-[2.2rem] leading-none">{formatEur(o.totalCents, l)}</span>
+        {vat > 0 && <span className="t-label ml-1.5 text-muted">{shopText(l).order.ttc}</span>}
+      </p>
+      <p className="t-label mt-2 text-muted">
+        {o.quoteOnly ? p.quote : `${p.depositOf} ${o.depositPct} % · ${formatEur(o.depositCents, l)}`}
+      </p>
+      <ul className="mt-5 space-y-1.5 border-t border-rule pt-4 text-[0.95rem]">
+        {(l === "en" ? o.includesEn : o.includesFr).map((i) => (
+          <li key={i}>— {i}</li>
+        ))}
+      </ul>
+      {href && (
+        <span className="mt-auto pt-6">
+          <span className="inline-flex min-h-11 items-center rounded-full bg-ink px-5 text-[0.95rem] font-medium text-chalk transition-colors group-hover:bg-signal group-hover:text-ink">{p.choose}</span>
+        </span>
+      )}
+    </>
+  );
+  const cls = "group flex h-full flex-col rounded-[6px] bg-chalk p-6";
+  return href ? (
+    <Link href={href} className={cls}>
+      {body}
+    </Link>
+  ) : (
+    <div className={cls}>{body}</div>
+  );
+}

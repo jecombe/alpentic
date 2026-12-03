@@ -1,0 +1,127 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import * as auth from "@/shop/application/auth";
+import * as orders from "@/shop/application/orders";
+import { updateProfile } from "@/shop/application/profile";
+import { shop } from "@/shop/container";
+import type { DomainMode } from "@/shop/domain/order";
+import { attempt, str } from "@/lib/shop-actions";
+import { clearSessionCookie, clientIp, getUser, safeNext, sessionToken, setSessionCookie } from "@/lib/shop-session";
+import { shopText } from "@/lib/shop-i18n";
+import { lp, type Locale } from "@/lib/i18n";
+import type { FormState } from "@/components/shop/form";
+
+// Adaptateur entrant : chaque action lit le formulaire, appelle un cas d'usage, puis redirige.
+
+const home = (l: Locale) => lp(l, "/compte");
+
+export async function loginAction(l: Locale, next: string, _: FormState, fd: FormData): Promise<FormState> {
+  const r = await attempt(l, async () => auth.login(await shop(), { email: str(fd, "email"), password: str(fd, "password"), ip: await clientIp() }));
+  if (!r.ok) return r.state;
+  await setSessionCookie(r.value);
+  redirect(safeNext(next, home(l)));
+}
+
+export async function signupAction(l: Locale, next: string, _: FormState, fd: FormData): Promise<FormState> {
+  const r = await attempt(l, async () =>
+    auth.signup(await shop(), {
+      email: str(fd, "email"),
+      password: str(fd, "password"),
+      name: str(fd, "name"),
+      kind: str(fd, "kind") === "particulier" ? "particulier" : "pro",
+      company: str(fd, "company"),
+      siret: str(fd, "siret"),
+      phone: str(fd, "phone"),
+      locale: l,
+    }),
+  );
+  if (!r.ok) return r.state;
+  await setSessionCookie(r.value);
+  redirect(safeNext(next, home(l)));
+}
+
+export async function logoutAction(l: Locale) {
+  const token = await sessionToken();
+  if (token) await auth.logout(await shop(), token);
+  await clearSessionCookie();
+  redirect(lp(l, "/compte/connexion"));
+}
+
+export async function requestResetAction(l: Locale, _: FormState, fd: FormData): Promise<FormState> {
+  const r = await attempt(l, async () => auth.requestPasswordReset(await shop(), str(fd, "email"), await clientIp()));
+  return r.ok ? { ok: shopText(l).reset.sent, at: Date.now() } : r.state;
+}
+
+export async function resetAction(l: Locale, token: string, _: FormState, fd: FormData): Promise<FormState> {
+  const r = await attempt(l, async () => auth.resetPassword(await shop(), token, str(fd, "password")));
+  if (!r.ok) return r.state;
+  await setSessionCookie(r.value);
+  redirect(home(l));
+}
+
+export async function resendVerifyAction(l: Locale, _: FormState): Promise<FormState> {
+  const r = await attempt(l, async () => auth.resendVerification(await shop(), auth.requireUser(await getUser())));
+  return r.ok ? { ok: shopText(l).verify.resent, at: Date.now() } : r.state;
+}
+
+export async function profileAction(l: Locale, _: FormState, fd: FormData): Promise<FormState> {
+  const r = await attempt(l, async () => {
+    const user = auth.requireUser(await getUser());
+    return updateProfile(await shop(), user, {
+      name: str(fd, "name"),
+      kind: str(fd, "kind") === "particulier" ? "particulier" : "pro",
+      company: str(fd, "company"),
+      siret: str(fd, "siret"),
+      vatNumber: str(fd, "vatNumber"),
+      phone: str(fd, "phone"),
+      address: str(fd, "address"),
+      locale: str(fd, "locale") === "en" ? "en" : "fr",
+    });
+  });
+  return r.ok ? { ok: shopText(l).profile.saved, at: Date.now() } : r.state;
+}
+
+export async function passwordAction(l: Locale, _: FormState, fd: FormData): Promise<FormState> {
+  const r = await attempt(l, async () => auth.changePassword(await shop(), auth.requireUser(await getUser()), str(fd, "current"), str(fd, "next")));
+  if (!r.ok) return r.state;
+  await setSessionCookie(r.value);
+  return { ok: shopText(l).profile.changed, at: Date.now() };
+}
+
+// Commande : à prix fixe, on enchaîne directement sur la page de paiement de l'acompte
+export async function placeOrderAction(l: Locale, offerSlug: string, _: FormState, fd: FormData): Promise<FormState> {
+  const r = await attempt(l, async () => {
+    const d = await shop();
+    const user = auth.requireUser(await getUser());
+    const order = await orders.placeOrder(d, user, offerSlug, {
+      projectName: str(fd, "projectName"),
+      brief: str(fd, "brief"),
+      domainMode: (["own", "buy", "later"].includes(str(fd, "domainMode")) ? str(fd, "domainMode") : "later") as DomainMode,
+      domain: str(fd, "domain"),
+      acceptTerms: fd.get("acceptTerms") === "on",
+      waiveWithdrawal: fd.get("waiveWithdrawal") === "on",
+    });
+    if (order.status !== "pending_deposit") return { order, pay: null };
+    // Si Stripe est indisponible, la commande existe quand même : le client paiera depuis son espace
+    const pay = await orders.startPayment(d, user, order.id).catch((e) => {
+      console.error("Paiement", e);
+      return null;
+    });
+    return { order, pay };
+  });
+  if (!r.ok) return r.state;
+  redirect(r.value.pay ?? lp(l, `/compte/commandes/${r.value.order.id}`));
+}
+
+export async function payAction(l: Locale, orderId: string, _: FormState): Promise<FormState> {
+  const r = await attempt(l, async () => orders.startPayment(await shop(), auth.requireUser(await getUser()), orderId));
+  if (!r.ok) return r.state;
+  redirect(r.value);
+}
+
+export async function cancelOrderAction(l: Locale, orderId: string, _: FormState): Promise<FormState> {
+  const r = await attempt(l, async () => orders.cancelByClient(await shop(), auth.requireUser(await getUser()), orderId));
+  if (!r.ok) return r.state;
+  redirect(lp(l, `/compte/commandes/${orderId}`));
+}

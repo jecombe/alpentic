@@ -12,8 +12,17 @@ concurrency:
 
 jobs:
   site:
-    name: Site (lint, types, build)
+    name: Site (lint, types, tests, build)
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,7 +34,13 @@ jobs:
       # Les types de routes (LayoutProps…) sont générés par Next, absents d'un dépôt fraîchement cloné
       - run: npx next typegen
       - run: npx tsc --noEmit
+      # Tests unitaires de l'espace client + adaptateurs Drizzle sur une vraie base
+      - run: npm test
+        env:
+          TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
       - run: npm run build
+      - name: L'image Docker du site se construit
+        run: docker build -t alpentic-web:ci .
 
   prospect:
     name: Prospection (types, tests)

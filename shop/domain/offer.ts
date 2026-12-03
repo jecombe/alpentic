@@ -1,0 +1,51 @@
+import { ShopError } from "./errors.ts";
+import type { Locale } from "./user.ts";
+
+export type Offer = {
+  id: string;
+  slug: string;
+  nameFr: string;
+  nameEn: string;
+  pitchFr: string;
+  pitchEn: string;
+  includesFr: string[];
+  includesEn: string[];
+  // Hors taxes, en centimes. Sur devis : prix « à partir de ».
+  priceCents: number;
+  quoteOnly: boolean;
+  // Acompte propre à l'offre ; null = réglage général
+  depositPct: number | null;
+  hostingMonthlyCents: number;
+  active: boolean;
+  position: number;
+};
+
+export type OfferInput = Omit<Offer, "id">;
+
+export const offerName = (o: Pick<Offer, "nameFr" | "nameEn">, l: Locale) => (l === "en" ? o.nameEn : o.nameFr);
+
+const lines = (a: string[]) => a.map((s) => s.trim()).filter(Boolean).slice(0, 12);
+
+export function validateOffer(o: OfferInput): OfferInput {
+  const slug = o.slug.trim().toLowerCase();
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || slug.length > 60) throw new ShopError("invalid_slug", "slug");
+  const nameFr = o.nameFr.trim();
+  const nameEn = o.nameEn.trim() || nameFr;
+  if (!nameFr) throw new ShopError("offer_name_required", "nameFr");
+  if (!Number.isInteger(o.priceCents) || o.priceCents <= 0) throw new ShopError("invalid_price", "priceCents");
+  if (!Number.isInteger(o.hostingMonthlyCents) || o.hostingMonthlyCents < 0) throw new ShopError("invalid_price", "hostingMonthlyCents");
+  if (o.depositPct !== null && (!Number.isInteger(o.depositPct) || o.depositPct < 1 || o.depositPct > 100)) {
+    throw new ShopError("invalid_deposit", "depositPct");
+  }
+  return {
+    ...o,
+    slug,
+    nameFr,
+    nameEn,
+    pitchFr: o.pitchFr.trim(),
+    pitchEn: o.pitchEn.trim(),
+    includesFr: lines(o.includesFr),
+    includesEn: lines(o.includesEn),
+    position: Number.isInteger(o.position) ? o.position : 0,
+  };
+}

@@ -1,0 +1,141 @@
+// Adaptateurs Drizzle sur une vraie base PostgreSQL. Ignorés sans TEST_DATABASE_URL.
+//   docker run -d --name alpentic-pg -e POSTGRES_PASSWORD=test -p 54329:5432 postgres:18-alpine
+//   TEST_DATABASE_URL=postgres://postgres:test@localhost:54329/postgres npm test
+import { after, before, describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { sql } from "drizzle-orm";
+import { createDb, runMigrations, type Db } from "../../shop/adapters/drizzle/client.ts";
+import { drizzleRepos, drizzleTransactor } from "../../shop/adapters/drizzle/repositories.ts";
+import { scryptHasher } from "../../shop/adapters/security/scrypt.ts";
+import { randomTokens } from "../../shop/adapters/security/tokens.ts";
+import * as auth from "../../shop/application/auth.ts";
+import * as orders from "../../shop/application/orders.ts";
+import * as admin from "../../shop/application/admin.ts";
+import { handlePaymentEvent } from "../../shop/application/payments.ts";
+import { FakeClock, FakeGateway, FakeLimiter, FakeMailer, testConfig } from "../../shop/testing/memory.ts";
+import type { Deps } from "../../shop/ports/index.ts";
+
+const url = process.env.TEST_DATABASE_URL;
+const code = (c: string) => (e: unknown) => (e as { code?: string }).code === c;
+
+describe("adaptateurs Drizzle (PostgreSQL)", { skip: !url && "TEST_DATABASE_URL absent" }, () => {
+  let db: Db;
+  let close: () => Promise<void>;
+  let deps: Deps;
+  let gateway: FakeGateway;
+  let mailer: FakeMailer;
+
+  before(async () => {
+    ({ db, close } = createDb(url!, 3));
+    await db.execute(sql`DROP SCHEMA IF EXISTS shop CASCADE`);
+    await runMigrations(db);
+    // Deux fois : les migrations ne se rejouent pas
+    await runMigrations(db);
+    gateway = new FakeGateway();
+    mailer = new FakeMailer();
+    deps = {
+      repos: drizzleRepos(db),
+      tx: drizzleTransactor(db),
+      hasher: scryptHasher({ N: 2 ** 10, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }),
+      tokens: randomTokens,
+      payments: gateway,
+      mailer,
+      clock: new FakeClock(new Date()),
+      limiter: new FakeLimiter(100),
+      config: testConfig,
+    };
+  });
+
+  after(async () => close?.());
+
+  it("les migrations posent les offres et réglages de départ", async () => {
+    const offers = await deps.repos.offers.list({ activeOnly: true });
+    assert.deepEqual(offers.map((o) => o.slug), ["page-de-lancement", "site-vitrine", "sur-mesure"]);
+    assert.equal(offers[1]!.priceCents, 99000);
+    assert.deepEqual(offers[1]!.includesEn.length, 4);
+    assert.equal(offers[2]!.quoteOnly, true);
+    assert.deepEqual(await deps.repos.settings.get(), { depositPct: 30, vatRate: 0, previewDomain: "apercu.alpentic.com", ordersOpen: true });
+  });
+
+  it("parcours complet sur la vraie base, du compte au solde", async () => {
+    const s = await auth.signup(deps, { email: "Jo@Chalet.fr", password: "motdepasse-solide", name: "Jo", kind: "pro", company: "Chalet SAS", siret: "12345678900012", locale: "fr" });
+    assert.match(s.user.id, /^\d+$/);
+    await assert.rejects(auth.signup(deps, { email: "jo@chalet.FR", password: "motdepasse-solide", name: "Jo", kind: "particulier", locale: "fr" }), code("email_taken"));
+    const logged = await auth.login(deps, { email: "jo@chalet.fr", password: "motdepasse-solide", ip: "x" });
+    const me = (await auth.currentUser(deps, logged.token))!;
+    assert.equal(me.siret, "12345678900012");
+
+    await auth.signup(deps, { email: "jeremy@alpentic.test", password: "motdepasse-admin", name: "Jérémy", kind: "pro", company: "Alpentic", locale: "fr" });
+    const verifyLink = mailer.to("jeremy@alpentic.test")[0]!.text;
+    const adminUser = await auth.verifyEmail(deps, /t=([\w-]+)/.exec(verifyLink)![1]!);
+    assert.equal(adminUser.role, "admin");
+
+    await admin.updateSettings(deps, adminUser, { depositPct: 30, vatRate: 20, previewDomain: "apercu.alpentic.com", ordersOpen: true });
+    const order = await orders.placeOrder(deps, me, "site-vitrine", { projectName: "Chalet Les Cimes", brief: "", domainMode: "own", domain: "chalet-cimes.fr", acceptTerms: true, waiveWithdrawal: false });
+    assert.match(order.number, /^AL-\d{4}-0001$/);
+    assert.equal(order.vatRate, 20);
+    assert.equal(order.previewHost, "chalet-les-cimes-0001.apercu.alpentic.com");
+
+    await orders.startPayment(deps, me, order.id);
+    assert.equal(gateway.checkouts[0]!.amountCents, 35640); // 990 € HT → 1 188 € TTC, 30 %
+    const ev = { id: "evt_1", type: "paid" as const, sessionId: "cs_1", paymentId: "pi_1", invoiceId: "in_1", amountCents: 35640 };
+    assert.equal(await handlePaymentEvent(deps, ev), "advanced");
+    assert.equal(await handlePaymentEvent(deps, ev), "duplicate");
+
+    await admin.markDelivered(deps, adminUser, order.id, "https://chalet-les-cimes-0001.apercu.alpentic.com");
+    await orders.startPayment(deps, me, order.id);
+    assert.equal(gateway.checkouts[1]!.amountCents, 83160);
+    assert.equal(await handlePaymentEvent(deps, { ...ev, id: "evt_2", sessionId: "cs_2", amountCents: 83160 }), "advanced");
+
+    const { order: done, payments } = await orders.myOrder(deps, me, order.id);
+    assert.equal(done.status, "completed");
+    assert.deepEqual(payments.map((p) => [p.kind, p.status]), [["deposit", "paid"], ["balance", "paid"]]);
+    const jobs = await db.execute<{ kind: string }>(sql`SELECT kind FROM shop.jobs ORDER BY id`);
+    assert.deepEqual(jobs.map((j) => j.kind), ["instance.create", "instance.go_live"]);
+    const detail = await admin.orderDetail(deps, adminUser, order.id);
+    assert.ok(detail.audit.some((a) => a.action === "order.delivered"));
+    assert.equal(detail.order.customer.company, "Chalet SAS");
+    assert.equal((await admin.listCustomers(deps, adminUser)).find((u) => u.email === "jo@chalet.fr")!.orderCount, 1);
+  });
+
+  it("une transaction qui échoue n'écrit rien", async () => {
+    const before = await db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM shop.audit`);
+    await assert.rejects(
+      deps.tx(async (r) => {
+        await r.audit.record({ actorId: null, orderId: null, action: "test" });
+        throw new Error("échec");
+      }),
+    );
+    const afterRows = await db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM shop.audit`);
+    assert.equal(afterRows[0]!.n, before[0]!.n);
+  });
+
+  it("la base refuse deux encaissements pour la même étape", async () => {
+    const [o] = await db.execute<{ id: string }>(sql`SELECT id FROM shop.orders LIMIT 1`);
+    await assert.rejects(
+      db.execute(sql`INSERT INTO shop.payments (order_id, kind, amount_cents, status) VALUES (${o!.id}, 'deposit', 1, 'paid')`),
+    );
+  });
+
+  it("un identifiant non numérique ne part pas en base", async () => {
+    assert.equal(await deps.repos.orders.byId("1 OR 1=1"), null);
+    assert.equal(await deps.repos.users.byId("abc"), null);
+    assert.deepEqual(await deps.repos.payments.listByOrder("x"), []);
+  });
+
+  it("refuse un slug d'offre déjà pris", async () => {
+    const all = await deps.repos.offers.list();
+    const first = all[0]!;
+    const { id: _, ...input } = first;
+    assert.equal(await deps.repos.offers.update(first.id, { ...input, slug: all[1]!.slug }), false);
+    assert.equal(await deps.repos.offers.create({ ...input }), null);
+  });
+
+  it("le jeton de session expiré ne connecte plus, et seul son hachage est stocké", async () => {
+    const s = await auth.login(deps, { email: "jo@chalet.fr", password: "motdepasse-solide", ip: "y" });
+    const rows = await db.execute<{ token_hash: string }>(sql`SELECT token_hash FROM shop.sessions`);
+    assert.ok(rows.every((r) => r.token_hash !== s.token));
+    (deps.clock as FakeClock).advance(31 * 864e5);
+    assert.equal(await auth.currentUser(deps, s.token), null);
+  });
+});

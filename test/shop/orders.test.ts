@@ -1,0 +1,339 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import * as auth from "../../shop/application/auth.ts";
+import * as orders from "../../shop/application/orders.ts";
+import * as admin from "../../shop/application/admin.ts";
+import { handlePaymentEvent } from "../../shop/application/payments.ts";
+import type { OfferInput } from "../../shop/domain/offer.ts";
+import type { PaymentEvent } from "../../shop/domain/payment.ts";
+import { testDeps } from "../../shop/testing/memory.ts";
+
+const code = (c: string) => (e: unknown) => (e as { code?: string }).code === c;
+
+const vitrine: OfferInput = {
+  slug: "site-vitrine", nameFr: "Site vitrine", nameEn: "Business website", pitchFr: "", pitchEn: "", includesFr: [], includesEn: [],
+  priceCents: 99000, quoteOnly: false, depositPct: null, hostingMonthlyCents: 2900, active: true, position: 1,
+};
+const surMesure: OfferInput = { ...vitrine, slug: "sur-mesure", nameFr: "Sur mesure", nameEn: "Custom", priceCents: 250000, quoteOnly: true, position: 2 };
+const request = { projectName: "Chalet Les Cimes", brief: "Un site pour louer le chalet", domainMode: "own" as const, domain: "chalet-cimes.fr", acceptTerms: true, waiveWithdrawal: false };
+
+async function setup() {
+  const t = testDeps();
+  await t.deps.repos.offers.create(vitrine);
+  await t.deps.repos.offers.create(surMesure);
+  await t.deps.repos.offers.create({ ...vitrine, slug: "ancienne", active: false });
+  const client = (await auth.signup(t.deps, { email: "jo@chalet.fr", password: "motdepasse-solide", name: "Jo", kind: "pro", company: "Chalet SAS", locale: "fr" })).user;
+  await auth.signup(t.deps, { email: "jeremy@alpentic.test", password: "motdepasse-admin", name: "Jérémy", kind: "pro", company: "Alpentic", locale: "fr" });
+  const tok = /t=(tok\d+)/.exec(t.mailer.to("jeremy@alpentic.test")[0]!.text)![1]!;
+  const me = await auth.verifyEmail(t.deps, tok);
+  t.mailer.sent.length = 0;
+  return { ...t, client, me };
+}
+
+const paid = (sessionId: string, amountCents: number, id = `evt_${sessionId}`): PaymentEvent => ({ id, type: "paid", sessionId, paymentId: "pi_1", invoiceId: "in_1", amountCents });
+
+describe("catalogue", () => {
+  it("ne montre que les offres actives, avec l'acompte du moment", async () => {
+    const t = await setup();
+    await t.deps.repos.settings.save({ ...(await t.deps.repos.settings.get()), vatRate: 20, depositPct: 20 });
+    const c = await orders.catalog(t.deps);
+    assert.deepEqual(c.offers.map((o) => o.slug), ["site-vitrine", "sur-mesure"]);
+    assert.equal(c.offers[0]!.totalCents, 118800);
+    assert.equal(c.offers[0]!.depositCents, 23760);
+  });
+});
+
+describe("commande d'un site à prix fixe", () => {
+  it("parcours complet : acompte → aperçu → livraison → solde → mise en ligne", async () => {
+    const t = await setup();
+    const order = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    assert.equal(order.status, "pending_deposit");
+    assert.equal(order.number, "AL-2026-0001");
+    assert.equal(order.previewHost, "chalet-les-cimes-0001.apercu.alpentic.com");
+    assert.equal(order.priceCents, 99000);
+    assert.equal(order.depositPct, 30);
+    assert.match(t.mailer.to("jeremy@alpentic.test")[0]!.subject, /Nouvelle commande AL-2026-0001/);
+
+    // Acompte
+    const url = await orders.startPayment(t.deps, t.client, order.id);
+    assert.equal(url, "https://pay.test/cs_1");
+    const checkout = t.gateway.checkouts[0]!;
+    assert.equal(checkout.amountCents, 29700);
+    assert.equal(checkout.kind, "deposit");
+    assert.equal(checkout.customerId, "cus_1");
+    assert.equal(checkout.successUrl, `https://alpentic.test/compte/commandes/${order.id}?paiement=ok`);
+    assert.equal((await t.deps.repos.users.byId(t.client.id))?.stripeCustomerId, "cus_1");
+
+    assert.equal(await handlePaymentEvent(t.deps, paid("cs_1", 29700)), "advanced");
+    let o = (await t.deps.repos.orders.byId(order.id))!;
+    assert.equal(o.status, "in_progress");
+    assert.deepEqual(t.mem.state.jobs.map((j) => j.kind), ["instance.create"]);
+    assert.match(t.mailer.to("jo@chalet.fr").at(-1)!.subject, /Acompte reçu/);
+
+    // Rien à payer pendant la production
+    await assert.rejects(orders.startPayment(t.deps, t.client, order.id), code("nothing_to_pay"));
+
+    // Livraison avec la preuve de fonctionnement
+    await assert.rejects(admin.markDelivered(t.deps, t.me, order.id, "pas une url"), code("preview_url_required"));
+    o = await admin.markDelivered(t.deps, t.me, order.id, "https://chalet-les-cimes-0001.apercu.alpentic.com");
+    assert.equal(o.status, "delivered");
+    const deliveredMail = t.mailer.to("jo@chalet.fr").at(-1)!;
+    assert.match(deliveredMail.text, /chalet-les-cimes-0001\.apercu\.alpentic\.com/);
+    assert.match(deliveredMail.text, /693\s?€/);
+
+    // Solde
+    await orders.startPayment(t.deps, t.client, order.id);
+    assert.equal(t.gateway.checkouts[1]!.amountCents, 69300);
+    assert.equal(t.gateway.checkouts[1]!.kind, "balance");
+    assert.equal(t.gateway.customers, 1, "le client Stripe est réutilisé");
+    assert.equal(await handlePaymentEvent(t.deps, paid("cs_2", 69300)), "advanced");
+    o = (await t.deps.repos.orders.byId(order.id))!;
+    assert.equal(o.status, "completed");
+    assert.ok(o.completedAt);
+    assert.deepEqual(t.mem.state.jobs.map((j) => j.kind), ["instance.create", "instance.go_live"]);
+    assert.deepEqual(t.mem.state.jobs[1]!.payload, { host: o.previewHost, domain: "chalet-cimes.fr" });
+  });
+
+  it("un domaine à acheter crée une tâche d'achat après l'acompte, pas avant", async () => {
+    const t = await setup();
+    const order = await orders.placeOrder(t.deps, t.client, "site-vitrine", { ...request, domainMode: "buy" });
+    assert.equal(t.mem.state.jobs.length, 0);
+    await orders.startPayment(t.deps, t.client, order.id);
+    await handlePaymentEvent(t.deps, paid("cs_1", 29700));
+    assert.deepEqual(t.mem.state.jobs.map((j) => j.kind), ["instance.create", "domain.purchase"]);
+  });
+
+  it("le prix de la commande ne bouge plus si l'offre change", async () => {
+    const t = await setup();
+    const order = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    const offer = (await t.deps.repos.offers.bySlug("site-vitrine"))!;
+    await admin.updateOffer(t.deps, t.me, offer.id, { ...vitrine, priceCents: 150000 });
+    await orders.startPayment(t.deps, t.client, order.id);
+    assert.equal(t.gateway.checkouts[0]!.amountCents, 29700);
+  });
+
+  it("réutilise la page de paiement encore ouverte au lieu d'en créer une autre", async () => {
+    const t = await setup();
+    const order = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    await orders.startPayment(t.deps, t.client, order.id);
+    await orders.startPayment(t.deps, t.client, order.id);
+    assert.equal(t.gateway.checkouts.length, 1);
+    t.gateway.open.clear(); // la page a expiré chez Stripe
+    assert.equal(await orders.startPayment(t.deps, t.client, order.id), "https://pay.test/cs_2");
+    assert.equal(t.mem.state.payments[0]!.status, "expired");
+  });
+
+  it("un autre client ne voit ni ne paie la commande", async () => {
+    const t = await setup();
+    const order = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    const other = (await auth.signup(t.deps, { email: "autre@x.fr", password: "motdepasse-solide", name: "Autre", kind: "particulier", locale: "fr" })).user;
+    await assert.rejects(orders.myOrder(t.deps, other, order.id), code("not_found"));
+    await assert.rejects(orders.startPayment(t.deps, other, order.id), code("not_found"));
+    await assert.rejects(orders.cancelByClient(t.deps, other, order.id), code("not_found"));
+    assert.deepEqual(await orders.myOrders(t.deps, other), []);
+  });
+
+  it("refuse une offre désactivée, les commandes fermées et les CGV non acceptées", async () => {
+    const t = await setup();
+    await assert.rejects(orders.placeOrder(t.deps, t.client, "ancienne", request), code("offer_unavailable"));
+    await assert.rejects(orders.placeOrder(t.deps, t.client, "inexistante", request), code("offer_unavailable"));
+    await assert.rejects(orders.placeOrder(t.deps, t.client, "site-vitrine", { ...request, acceptTerms: false }), code("terms_required"));
+    await t.deps.repos.settings.save({ ...(await t.deps.repos.settings.get()), ordersOpen: false });
+    await assert.rejects(orders.placeOrder(t.deps, t.client, "site-vitrine", request), code("orders_closed"));
+    assert.equal(t.mem.state.orders.length, 0);
+  });
+
+  it("note la renonciation au délai de rétractation d'un particulier, jamais celle d'un pro", async () => {
+    const t = await setup();
+    const part = (await auth.signup(t.deps, { email: "part@x.fr", password: "motdepasse-solide", name: "Part", kind: "particulier", locale: "en" })).user;
+    const a = await orders.placeOrder(t.deps, part, "site-vitrine", { ...request, waiveWithdrawal: true });
+    const b = await orders.placeOrder(t.deps, part, "site-vitrine", request);
+    const c = await orders.placeOrder(t.deps, t.client, "site-vitrine", { ...request, waiveWithdrawal: true });
+    assert.ok(a.withdrawalWaiverAt);
+    assert.equal(b.withdrawalWaiverAt, null);
+    assert.equal(c.withdrawalWaiverAt, null);
+    await orders.startPayment(t.deps, part, a.id);
+    assert.equal(t.gateway.checkouts[0]!.locale, "en");
+    assert.match(t.gateway.checkouts[0]!.successUrl, /\/en\/compte\/commandes\//);
+  });
+
+  it("le client peut annuler avant de payer, plus après", async () => {
+    const t = await setup();
+    const a = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    assert.equal((await orders.cancelByClient(t.deps, t.client, a.id)).status, "cancelled");
+    const b = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    await orders.startPayment(t.deps, t.client, b.id);
+    await handlePaymentEvent(t.deps, paid("cs_1", 29700));
+    await assert.rejects(orders.cancelByClient(t.deps, t.client, b.id), code("invalid_transition"));
+  });
+});
+
+describe("commande sur devis", () => {
+  it("attend le prix de Jérémy avant de demander l'acompte", async () => {
+    const t = await setup();
+    const order = await orders.placeOrder(t.deps, t.client, "sur-mesure", request);
+    assert.equal(order.status, "quote_requested");
+    assert.equal(order.priceCents, null);
+    await assert.rejects(orders.startPayment(t.deps, t.client, order.id), code("nothing_to_pay"));
+    assert.match(t.mailer.to("jeremy@alpentic.test")[0]!.subject, /Demande de devis/);
+
+    await assert.rejects(admin.setPrice(t.deps, t.client, order.id, 320000, 40), code("forbidden"));
+    const priced = await admin.setPrice(t.deps, t.me, order.id, 320000, 40);
+    assert.equal(priced.status, "pending_deposit");
+    assert.match(t.mailer.to("jo@chalet.fr").at(-1)!.text, /1\s?280\s?€/);
+    await orders.startPayment(t.deps, t.client, order.id);
+    assert.equal(t.gateway.checkouts[0]!.amountCents, 128000);
+  });
+});
+
+describe("paiements (webhooks)", () => {
+  async function withPending() {
+    const t = await setup();
+    const order = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    await orders.startPayment(t.deps, t.client, order.id);
+    return { ...t, order };
+  }
+
+  it("un événement rejoué n'a aucun effet", async () => {
+    const t = await withPending();
+    assert.equal(await handlePaymentEvent(t.deps, paid("cs_1", 29700)), "advanced");
+    const mails = t.mailer.sent.length;
+    assert.equal(await handlePaymentEvent(t.deps, paid("cs_1", 29700)), "duplicate");
+    assert.equal(await handlePaymentEvent(t.deps, paid("cs_1", 29700, "evt_autre")), "ignored");
+    assert.equal(t.mem.state.jobs.length, 1);
+    assert.equal(t.mailer.sent.length, mails);
+  });
+
+  it("une session inconnue est ignorée", async () => {
+    const t = await withPending();
+    assert.equal(await handlePaymentEvent(t.deps, paid("cs_inconnue", 1)), "unknown_session");
+  });
+
+  it("un montant différent ne fait pas avancer la commande et prévient Jérémy", async () => {
+    const t = await withPending();
+    assert.equal(await handlePaymentEvent(t.deps, paid("cs_1", 100)), "needs_attention");
+    assert.equal((await t.deps.repos.orders.byId(t.order.id))!.status, "pending_deposit");
+    assert.equal(t.mem.state.jobs.length, 0);
+    assert.match(t.mailer.to("jeremy@alpentic.test").at(-1)!.subject, /À vérifier/);
+  });
+
+  it("un paiement reçu sur une commande annulée est signalé, pas appliqué", async () => {
+    const t = await withPending();
+    await orders.cancelByClient(t.deps, t.client, t.order.id);
+    assert.equal(await handlePaymentEvent(t.deps, paid("cs_1", 29700)), "needs_attention");
+    assert.equal((await t.deps.repos.orders.byId(t.order.id))!.status, "cancelled");
+    assert.equal(t.mem.state.jobs.length, 0);
+    assert.match(t.mailer.to("jeremy@alpentic.test").at(-1)!.text, /rembourser/);
+  });
+
+  it("paiement différé (virement SEPA) : en cours, puis encaissé", async () => {
+    const t = await withPending();
+    await handlePaymentEvent(t.deps, { id: "e1", type: "processing", sessionId: "cs_1", paymentId: "pi", invoiceId: null, amountCents: 29700 });
+    assert.equal(t.mem.state.payments[0]!.status, "processing");
+    assert.equal((await t.deps.repos.orders.byId(t.order.id))!.status, "pending_deposit");
+    await handlePaymentEvent(t.deps, paid("cs_1", 29700, "e2"));
+    assert.equal((await t.deps.repos.orders.byId(t.order.id))!.status, "in_progress");
+  });
+
+  it("un échec ou une expiration ne change que le paiement", async () => {
+    const t = await withPending();
+    await handlePaymentEvent(t.deps, { id: "e1", type: "expired", sessionId: "cs_1", paymentId: null, invoiceId: null, amountCents: null });
+    assert.equal(t.mem.state.payments[0]!.status, "expired");
+    assert.equal((await t.deps.repos.orders.byId(t.order.id))!.status, "pending_deposit");
+  });
+
+  it("si le traitement échoue, rien n'est enregistré et l'événement pourra être rejoué", async () => {
+    const t = await withPending();
+    const enqueue = t.deps.repos.jobs.enqueue;
+    t.deps.repos.jobs.enqueue = async () => {
+      throw new Error("panne");
+    };
+    await assert.rejects(handlePaymentEvent(t.deps, paid("cs_1", 29700)), /panne/);
+    assert.equal((await t.deps.repos.orders.byId(t.order.id))!.status, "pending_deposit");
+    assert.equal(t.mem.state.payments[0]!.status, "pending");
+    t.deps.repos.jobs.enqueue = enqueue;
+    assert.equal(await handlePaymentEvent(t.deps, paid("cs_1", 29700)), "advanced");
+  });
+});
+
+describe("admin", () => {
+  it("tout est réservé à l'admin vérifié", async () => {
+    const t = await setup();
+    for (const call of [
+      () => admin.listOrders(t.deps, t.client),
+      () => admin.listOffers(t.deps, null),
+      () => admin.getSettings(t.deps, t.client),
+      () => admin.listCustomers(t.deps, t.client),
+      () => admin.updateSettings(t.deps, t.client, { depositPct: 50, vatRate: 0, previewDomain: "a.b", ordersOpen: true }),
+    ]) {
+      await assert.rejects(call());
+    }
+  });
+
+  it("change l'acompte par défaut, appliqué aux nouvelles commandes seulement", async () => {
+    const t = await setup();
+    const before = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    await admin.updateSettings(t.deps, t.me, { depositPct: 20, vatRate: 20, previewDomain: "apercu.alpentic.com", ordersOpen: true });
+    const after = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    assert.equal(before.depositPct, 30);
+    assert.equal(before.vatRate, 0);
+    assert.equal(after.depositPct, 20);
+    assert.equal(after.vatRate, 20);
+  });
+
+  it("un acompte propre à l'offre l'emporte sur le réglage général", async () => {
+    const t = await setup();
+    const offer = (await t.deps.repos.offers.bySlug("site-vitrine"))!;
+    await admin.updateOffer(t.deps, t.me, offer.id, { ...vitrine, depositPct: 50 });
+    const o = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    assert.equal(o.depositPct, 50);
+  });
+
+  it("refuse deux offres avec le même slug", async () => {
+    const t = await setup();
+    await assert.rejects(admin.createOffer(t.deps, t.me, vitrine), code("invalid_slug"));
+    const created = await admin.createOffer(t.deps, t.me, { ...vitrine, slug: "boutique", nameFr: "Boutique" });
+    await assert.rejects(admin.updateOffer(t.deps, t.me, created.id, { ...vitrine, slug: "sur-mesure" }), code("invalid_slug"));
+  });
+
+  it("retouches : un site livré repart en production, puis est relivré", async () => {
+    const t = await setup();
+    const o = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    await orders.startPayment(t.deps, t.client, o.id);
+    await handlePaymentEvent(t.deps, paid("cs_1", 29700));
+    await admin.markDelivered(t.deps, t.me, o.id, "https://x.apercu.alpentic.com");
+    assert.equal((await admin.reopen(t.deps, t.me, o.id)).status, "in_progress");
+    await assert.rejects(orders.startPayment(t.deps, t.client, o.id), code("nothing_to_pay"));
+    await admin.markDelivered(t.deps, t.me, o.id, "https://x.apercu.alpentic.com");
+  });
+
+  it("ne livre pas une commande dont l'acompte n'est pas payé", async () => {
+    const t = await setup();
+    const o = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    await assert.rejects(admin.markDelivered(t.deps, t.me, o.id, "https://x.fr"), code("invalid_transition"));
+  });
+
+  it("annule une commande payée : tâche de destruction et trace du montant à rembourser", async () => {
+    const t = await setup();
+    const o = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    await orders.startPayment(t.deps, t.client, o.id);
+    await handlePaymentEvent(t.deps, paid("cs_1", 29700));
+    await admin.cancel(t.deps, t.me, o.id, "Le client renonce");
+    assert.equal(t.mem.state.jobs.at(-1)!.kind, "instance.destroy");
+    const entry = t.mem.state.audit.find((a) => a.action === "order.cancelled")!;
+    assert.equal(entry.data!.paidCents, 29700);
+    assert.match(t.mailer.to("jo@chalet.fr").at(-1)!.subject, /annulée/);
+    await assert.rejects(admin.cancel(t.deps, t.me, o.id, ""), code("invalid_transition"));
+  });
+
+  it("le détail d'une commande donne paiements et journal", async () => {
+    const t = await setup();
+    const o = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    await admin.saveNote(t.deps, t.me, o.id, "Rappeler lundi");
+    const d = await admin.orderDetail(t.deps, t.me, o.id);
+    assert.equal(d.order.customer.email, "jo@chalet.fr");
+    assert.equal(d.order.adminNote, "Rappeler lundi");
+    assert.equal(d.audit[0]!.action, "order.placed");
+    await assert.rejects(admin.orderDetail(t.deps, t.me, "999"), code("not_found"));
+  });
+});

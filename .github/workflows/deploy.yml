@@ -1,24 +1,16 @@
-# Déploie le service de prospection sur le VPS quand il change sur main.
+# Déploie le site (avec l'espace client) et le service de prospection sur le VPS à chaque push sur main.
 # Secrets à créer dans GitHub (Settings > Secrets and variables > Actions) :
 #   VPS_HOST, VPS_USER, VPS_SSH_KEY (clé privée dédiée au déploiement), VPS_PORT (facultatif)
-# Le site, lui, est déployé par Vercel (projet relié au dépôt).
-name: Deploy prospection
+name: Deploy
 
 on:
   push:
     branches: [main]
-    paths:
-      - "prospect/**"
-      - "deploy/**"
-      - ".github/workflows/deploy.yml"
   workflow_dispatch:
 
 concurrency:
-  group: deploy-prospect
+  group: deploy
   cancel-in-progress: false
-
-env:
-  IMAGE: ghcr.io/${{ github.repository_owner }}/alpentic-prospect
 
 jobs:
   test:
@@ -32,21 +24,29 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s --health-timeout 5s --health-retries 10
-    defaults:
-      run:
-        working-directory: prospect
+    env:
+      TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 26
           cache: npm
-          cache-dependency-path: prospect/package-lock.json
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-        env:
-          TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
+          cache-dependency-path: |
+            package-lock.json
+            prospect/package-lock.json
+      - name: Site et espace client
+        run: |
+          npm ci
+          npx next typegen
+          npx tsc --noEmit
+          npm test
+      - name: Prospection
+        working-directory: prospect
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
 
   image:
     needs: test
@@ -54,12 +54,15 @@ jobs:
     permissions:
       contents: read
       packages: write
-    outputs:
-      tag: ${{ steps.tag.outputs.tag }}
+    strategy:
+      matrix:
+        include:
+          - name: alpentic-web
+            context: .
+          - name: alpentic-prospect
+            context: prospect
     steps:
       - uses: actions/checkout@v4
-      - id: tag
-        run: echo "tag=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -68,14 +71,14 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v6
         with:
-          context: prospect
+          context: ${{ matrix.context }}
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ${{ env.IMAGE }}:${{ steps.tag.outputs.tag }}
-            ${{ env.IMAGE }}:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}:latest
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
   deploy:
     needs: image
@@ -99,7 +102,7 @@ jobs:
       - name: Mettre à jour les conteneurs
         uses: appleboy/ssh-action@v1
         env:
-          TAG: ${{ needs.image.outputs.tag }}
+          TAG: ${{ github.sha }}
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -113,28 +116,31 @@ jobs:
             set -eu
             cd /opt/alpentic
             test -f .env || { echo "Fichier /opt/alpentic/.env manquant (voir deploy/.env.example)"; exit 1; }
+            env_get() { grep -E "^$1=" .env | cut -d= -f2-; }
+            [ -n "$(env_get SITE_DOMAIN)" ] || { echo "SITE_DOMAIN manquant dans .env"; exit 1; }
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
             export TAG
-            docker compose pull prospect
+            docker compose pull web prospect
             docker compose up -d --remove-orphans
             docker logout ghcr.io
 
-            # Attendre que le service réponde avant de déclarer le déploiement réussi
-            s=starting
-            for i in $(seq 1 30); do
-              s=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q prospect)")
-              [ "$s" = healthy ] && break
-              sleep 3
+            # Attendre que les deux services répondent avant de déclarer le déploiement réussi
+            for svc in web prospect; do
+              s=starting
+              for i in $(seq 1 40); do
+                s=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q $svc)")
+                [ "$s" = healthy ] && break
+                sleep 3
+              done
+              [ "$s" = healthy ] || { docker compose logs --tail 80 $svc; exit 1; }
             done
-            [ "$s" = healthy ] || { docker compose logs --tail 50 prospect; exit 1; }
 
-            # Le tableau de bord sur le Caddy partagé. On valide avant de recharger : une erreur
+            # Site et tableau de bord sur le Caddy partagé. On valide avant de recharger : une erreur
             # ici ne doit jamais faire tomber les autres sites du serveur.
-            DOMAIN=$(grep -E '^DASHBOARD_DOMAIN=' .env | cut -d= -f2-)
             SITE=/opt/edge/sites/alpentic.caddy
             OLD=$(mktemp)
             [ -f "$SITE" ] && cp "$SITE" "$OLD" || : > "$OLD"
-            sed "s|__DASHBOARD_DOMAIN__|$DOMAIN|" alpentic.caddy.template > "$SITE"
+            sed -e "s|__DASHBOARD_DOMAIN__|$(env_get DASHBOARD_DOMAIN)|g" -e "s|__SITE_DOMAIN__|$(env_get SITE_DOMAIN)|g" alpentic.caddy.template > "$SITE"
             if docker exec edge-caddy caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
               docker exec edge-caddy caddy reload --config /etc/caddy/Caddyfile
             else
@@ -143,5 +149,5 @@ jobs:
               exit 1
             fi
             rm -f "$OLD"
-            echo "Déployé : $TAG sur https://$DOMAIN"
+            echo "Déployé : $TAG sur https://$(env_get SITE_DOMAIN)"
             docker image prune -f

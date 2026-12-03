@@ -1,0 +1,137 @@
+import { ShopError } from "../domain/errors.ts";
+import { split } from "../domain/money.ts";
+import { validateOffer, type Offer, type OfferInput } from "../domain/offer.ts";
+import { amounts, assertTransition, validatePreviewUrl, type Order, type OrderStatus } from "../domain/order.ts";
+import { validateSettings, type Settings } from "../domain/settings.ts";
+import type { User } from "../domain/user.ts";
+import type { Deps } from "../ports/index.ts";
+import { requireAdmin } from "./auth.ts";
+import { cancelledMail, deliveredMail, quoteReadyMail } from "./notifications.ts";
+
+const link = (d: Deps, l: "fr" | "en", id: string) => `${d.config.baseUrl}${l === "en" ? "/en" : ""}/compte/commandes/${id}`;
+
+export async function listOrders(d: Deps, me: User | null, filter?: { status?: OrderStatus }) {
+  requireAdmin(me);
+  return d.repos.orders.listAll(filter);
+}
+
+export async function orderDetail(d: Deps, me: User | null, id: string) {
+  requireAdmin(me);
+  const order = await d.repos.orders.withCustomer(id);
+  if (!order) throw new ShopError("not_found");
+  const [payments, audit] = await Promise.all([d.repos.payments.listByOrder(id), d.repos.audit.forOrder(id)]);
+  return { order, payments, audit };
+}
+
+async function load(d: Deps, id: string) {
+  const order = await d.repos.orders.withCustomer(id);
+  if (!order) throw new ShopError("not_found");
+  return order;
+}
+
+// Fixe (ou corrige) le prix tant que rien n'est payé. Une demande de devis passe alors en attente d'acompte.
+export async function setPrice(d: Deps, me: User | null, id: string, priceCents: number, depositPct: number): Promise<Order> {
+  const admin = requireAdmin(me);
+  if (!Number.isInteger(priceCents) || priceCents <= 0) throw new ShopError("invalid_price", "priceCents");
+  if (!Number.isInteger(depositPct) || depositPct < 1 || depositPct > 100) throw new ShopError("invalid_deposit", "depositPct");
+  const order = await load(d, id);
+  if (order.status !== "quote_requested" && order.status !== "pending_deposit") throw new ShopError("invalid_transition");
+  const status = "pending_deposit" as const;
+  if (order.status !== status) assertTransition(order.status, status);
+  const updated = await d.repos.orders.update(id, { priceCents, depositPct, status }, order.status);
+  if (!updated) throw new ShopError("invalid_transition");
+  await d.repos.audit.record({ actorId: admin.id, orderId: id, action: "order.priced", data: { priceCents, depositPct } });
+  const s = split(priceCents, updated.vatRate, depositPct);
+  const c = order.customer;
+  await d.mailer.send(quoteReadyMail(c.email, c.name, updated, s.total, s.deposit, link(d, c.locale, id), c.locale));
+  return updated;
+}
+
+// Livraison : le site tourne sur l'aperçu, le client peut le tester et régler le solde
+export async function markDelivered(d: Deps, me: User | null, id: string, previewUrl: string): Promise<Order> {
+  const admin = requireAdmin(me);
+  const url = validatePreviewUrl(previewUrl);
+  const order = await load(d, id);
+  assertTransition(order.status, "delivered");
+  const updated = await d.repos.orders.update(id, { status: "delivered", previewUrl: url, deliveredAt: d.clock.now() }, order.status);
+  if (!updated) throw new ShopError("invalid_transition");
+  await d.repos.audit.record({ actorId: admin.id, orderId: id, action: "order.delivered", data: { previewUrl: url } });
+  const a = amounts(updated);
+  const c = order.customer;
+  await d.mailer.send(deliveredMail(c.email, c.name, updated, a?.balance ?? 0, link(d, c.locale, id), c.locale));
+  return updated;
+}
+
+// Le client demande des retouches : retour en production
+export async function reopen(d: Deps, me: User | null, id: string): Promise<Order> {
+  const admin = requireAdmin(me);
+  const order = await load(d, id);
+  if (order.status !== "delivered") throw new ShopError("invalid_transition");
+  const updated = await d.repos.orders.update(id, { status: "in_progress" }, "delivered");
+  if (!updated) throw new ShopError("invalid_transition");
+  await d.repos.audit.record({ actorId: admin.id, orderId: id, action: "order.reopened" });
+  return updated;
+}
+
+// Annulation par Jérémy. Les remboursements éventuels se font dans Stripe.
+export async function cancel(d: Deps, me: User | null, id: string, reason: string): Promise<Order> {
+  const admin = requireAdmin(me);
+  const order = await load(d, id);
+  assertTransition(order.status, "cancelled");
+  const updated = await d.repos.orders.update(id, { status: "cancelled", cancelledAt: d.clock.now() }, order.status);
+  if (!updated) throw new ShopError("invalid_transition");
+  const paid = (await d.repos.payments.listByOrder(id)).filter((p) => p.status === "paid");
+  await d.repos.audit.record({ actorId: admin.id, orderId: id, action: "order.cancelled", data: { reason: reason.slice(0, 500), paidCents: paid.reduce((s, p) => s + p.amountCents, 0) } });
+  if (paid.length) await d.repos.jobs.enqueue("instance.destroy", id, { host: order.previewHost });
+  const c = order.customer;
+  await d.mailer.send(cancelledMail(c.email, c.name, updated, c.locale));
+  return updated;
+}
+
+export async function saveNote(d: Deps, me: User | null, id: string, note: string) {
+  requireAdmin(me);
+  const order = await load(d, id);
+  await d.repos.orders.update(order.id, { adminNote: note.slice(0, 5000) });
+}
+
+// ── Offres ────────────────────────────────────────────────────
+
+export async function listOffers(d: Deps, me: User | null): Promise<Offer[]> {
+  requireAdmin(me);
+  return d.repos.offers.list();
+}
+
+export async function createOffer(d: Deps, me: User | null, input: OfferInput): Promise<Offer> {
+  const admin = requireAdmin(me);
+  const offer = await d.repos.offers.create(validateOffer(input));
+  if (!offer) throw new ShopError("invalid_slug", "slug");
+  await d.repos.audit.record({ actorId: admin.id, orderId: null, action: "offer.created", data: { slug: offer.slug } });
+  return offer;
+}
+
+// Les commandes passées gardent leur prix : il est copié dans la commande
+export async function updateOffer(d: Deps, me: User | null, id: string, input: OfferInput) {
+  const admin = requireAdmin(me);
+  if (!(await d.repos.offers.byId(id))) throw new ShopError("not_found");
+  if (!(await d.repos.offers.update(id, validateOffer(input)))) throw new ShopError("invalid_slug", "slug");
+  await d.repos.audit.record({ actorId: admin.id, orderId: null, action: "offer.updated", data: { id, slug: input.slug, priceCents: input.priceCents } });
+}
+
+// ── Réglages et clients ───────────────────────────────────────
+
+export async function getSettings(d: Deps, me: User | null): Promise<Settings> {
+  requireAdmin(me);
+  return d.repos.settings.get();
+}
+
+export async function updateSettings(d: Deps, me: User | null, input: Settings) {
+  const admin = requireAdmin(me);
+  const s = validateSettings(input);
+  await d.repos.settings.save(s);
+  await d.repos.audit.record({ actorId: admin.id, orderId: null, action: "settings.updated", data: s });
+}
+
+export async function listCustomers(d: Deps, me: User | null) {
+  requireAdmin(me);
+  return d.repos.users.list();
+}

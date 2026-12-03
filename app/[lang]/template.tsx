@@ -8,6 +8,9 @@ const namesEn: Record<string, string> = {
   "/web-ia": "Web & AI",
   "/diagnostic": "Diagnostic",
   "/projets": "Work",
+  "/commander": "Order",
+  "/compte": "Account",
+  "/cgv": "Terms",
 };
 
 const names: Record<string, string> = {
@@ -17,6 +20,10 @@ const names: Record<string, string> = {
   "/projets": "Projets",
   "/design-system": "Design system",
   "/identite": "Identité",
+  "/commander": "Commander",
+  "/compte": "Espace client",
+  "/admin": "Admin",
+  "/cgv": "CGV",
 };
 
 // Rejoué à chaque changement de page : un rideau encre se lève avec le nom de la page
