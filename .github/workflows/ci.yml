@@ -22,6 +22,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      # Les types de routes (LayoutProps…) sont générés par Next, absents d'un dépôt fraîchement cloné
+      - run: npx next typegen
       - run: npx tsc --noEmit
       - run: npm run build
 
