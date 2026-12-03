@@ -93,8 +93,8 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_PORT || 22 }}
-          source: deploy/docker-compose.yml,deploy/Caddyfile
-          target: alpentic
+          source: deploy/docker-compose.yml,deploy/alpentic.caddy.template
+          target: /opt/alpentic
           strip_components: 1
       - name: Mettre à jour les conteneurs
         uses: appleboy/ssh-action@v1
@@ -110,18 +110,38 @@ jobs:
           envs: TAG,GHCR_USER,GHCR_TOKEN
           script_stop: true
           script: |
-            cd ~/alpentic
-            test -f .env || { echo "Fichier ~/alpentic/.env manquant (voir deploy/.env.example)"; exit 1; }
+            set -eu
+            cd /opt/alpentic
+            test -f .env || { echo "Fichier /opt/alpentic/.env manquant (voir deploy/.env.example)"; exit 1; }
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
             export TAG
             docker compose pull prospect
             docker compose up -d --remove-orphans
             docker logout ghcr.io
+
             # Attendre que le service réponde avant de déclarer le déploiement réussi
+            s=starting
             for i in $(seq 1 30); do
               s=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q prospect)")
-              [ "$s" = healthy ] && echo "Déployé : $TAG" && break
+              [ "$s" = healthy ] && break
               sleep 3
             done
             [ "$s" = healthy ] || { docker compose logs --tail 50 prospect; exit 1; }
+
+            # Le tableau de bord sur le Caddy partagé. On valide avant de recharger : une erreur
+            # ici ne doit jamais faire tomber les autres sites du serveur.
+            DOMAIN=$(grep -E '^DASHBOARD_DOMAIN=' .env | cut -d= -f2-)
+            SITE=/opt/edge/sites/alpentic.caddy
+            OLD=$(mktemp)
+            [ -f "$SITE" ] && cp "$SITE" "$OLD" || : > "$OLD"
+            sed "s|__DASHBOARD_DOMAIN__|$DOMAIN|" alpentic.caddy.template > "$SITE"
+            if docker exec edge-caddy caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
+              docker exec edge-caddy caddy reload --config /etc/caddy/Caddyfile
+            else
+              echo "Configuration Caddy invalide, retour à la précédente"
+              if [ -s "$OLD" ]; then cp "$OLD" "$SITE"; else rm -f "$SITE"; fi
+              exit 1
+            fi
+            rm -f "$OLD"
+            echo "Déployé : $TAG sur https://$DOMAIN"
             docker image prune -f

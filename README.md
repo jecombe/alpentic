@@ -34,27 +34,29 @@ Claude tourne sur **ton abonnement**, sans frais d'API : le conteneur embarque C
 
 ### Mettre en route sur le VPS
 
-Prérequis : un VPS avec Docker, et un nom de domaine pointant vers lui (ex. `prospection.alpentic.com`).
+Le service s'installe dans `/opt/alpentic`, à côté des autres projets du serveur. Il passe par le Caddy partagé (`/opt/edge`) : le déploiement dépose `/opt/edge/sites/alpentic.caddy`, vérifie la configuration, puis recharge Caddy. Si la configuration est invalide, il revient à la précédente, pour ne jamais casser les autres sites.
 
 1. **Le bot Telegram.** Écris à [@BotFather](https://t.me/BotFather), `/newbot`, et garde le jeton.
 2. **Le jeton Claude.** Sur ton Mac : `claude setup-token`, et garde le jeton.
 3. **Sur le VPS :**
    ```bash
-   mkdir -p ~/alpentic && cd ~/alpentic
-   # copie deploy/.env.example en .env et remplis-le
-   chmod 600 .env
+   sudo mkdir -p /opt/alpentic && sudo chown ubuntu: /opt/alpentic
+   # copie deploy/.env.example en /opt/alpentic/.env et remplis-le
+   chmod 600 /opt/alpentic/.env
    ```
-   Laisse `TELEGRAM_CHAT_ID` vide au début : après le premier déploiement, écris `/start` à ton bot, il te répond ton identifiant. Mets-le dans `.env` puis `docker compose up -d`.
-4. **Dans GitHub** (*Settings > Secrets and variables > Actions*), crée `VPS_HOST`, `VPS_USER` et `VPS_SSH_KEY` (une clé SSH dédiée au déploiement, dont la clé publique est dans `~/.ssh/authorized_keys` du VPS).
+   Le domaine par défaut, `alpentic.57-131-160-102.sslip.io`, fonctionne tout de suite avec HTTPS. Remplace-le par `prospection.alpentic.com` quand le DNS existera.
+   Laisse `TELEGRAM_CHAT_ID` vide au début : après le premier déploiement, écris `/start` à ton bot, il te répond ton identifiant. Mets-le dans `.env`, puis lance `docker compose up -d` dans `/opt/alpentic`.
+4. **Dans GitHub** (*Settings > Secrets and variables > Actions*), crée `VPS_HOST`, `VPS_USER` (`ubuntu`) et `VPS_SSH_KEY`. Pour cette dernière, utilise une clé SSH dédiée au déploiement, dont la clé publique est dans `~/.ssh/authorized_keys` du VPS.
 5. Pousse sur `main`, ou lance le workflow *Deploy prospection* à la main.
 
 Le déploiement teste le code, construit l'image, la publie sur GitHub Container Registry, met à jour le VPS et vérifie que le service répond.
 
-La base PostgreSQL n'est pas exposée sur internet. Elle est sauvegardée chaque nuit à 4 h dans `~/alpentic/backups` (14 jours conservés).
+La base PostgreSQL n'est pas exposée sur internet. Elle est sauvegardée chaque nuit à 4 h dans `/opt/alpentic/backups` (14 jours conservés).
 
 ### Commandes utiles
 
 ```bash
+cd /opt/alpentic
 docker compose logs -f prospect                  # suivre l'agent
 docker compose exec prospect node src/cli.ts collect   # lancer une tâche à la main
 docker compose exec prospect node src/cli.ts enrich 12 45   # étudier des prospects précis

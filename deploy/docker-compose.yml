@@ -1,5 +1,8 @@
-# Sur le VPS : ~/alpentic/{docker-compose.yml, Caddyfile, .env}
+# Sur le VPS : /opt/alpentic/{docker-compose.yml, alpentic.caddy.template, .env}
 # La CI copie ces fichiers et lance `docker compose up -d` à chaque déploiement.
+# Le HTTPS est assuré par le Caddy partagé du serveur (projet /opt/edge, réseau `edge`) :
+# le déploiement y dépose /opt/edge/sites/alpentic.caddy puis recharge Caddy.
+name: alpentic
 
 services:
   db:
@@ -30,22 +33,12 @@ services:
         condition: service_healthy
     volumes:
       - claude_home:/home/node/.claude
-
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    environment:
-      DASHBOARD_DOMAIN: ${DASHBOARD_DOMAIN:?DASHBOARD_DOMAIN manquant dans .env}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      - prospect
+    networks:
+      default:
+      edge:
+        # Nom sous lequel le Caddy partagé joint le tableau de bord
+        aliases: [alpentic-prospect]
+    mem_limit: 1536m
 
   # Sauvegarde de la base chaque nuit à 4h, 14 jours conservés dans ./backups
   backup:
@@ -74,5 +67,8 @@ services:
 volumes:
   pgdata:
   claude_home:
-  caddy_data:
-  caddy_config:
+
+networks:
+  edge:
+    name: edge
+    external: true
