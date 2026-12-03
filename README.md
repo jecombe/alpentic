@@ -1,36 +1,83 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Alpentic
 
-## Getting Started
+Studio de sites web, d'agents IA et d'automatisations à Bourg-Saint-Maurice.
 
-First, run the development server:
+Ce dépôt contient deux choses :
+
+| Dossier | Quoi | Où ça tourne |
+|---|---|---|
+| `/` | Le site (Next.js 16) | Vercel |
+| `prospect/` | L'agent de prospection : collecte, étude par Claude, bot Telegram, tableau de bord | Un VPS, avec Docker |
+
+## Le site
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Le chat de diagnostic appelle Claude via Vercel AI Gateway. Pour le déployer, relie ce dépôt à un projet Vercel : chaque push sur `main` met le site en ligne.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## L'agent de prospection
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Chaque nuit, il :
 
-## Learn More
+1. **collecte** les établissements de Tarentaise dans l'annuaire officiel des entreprises (hôtels, chalets, restaurants, loueurs de ski, agences, artisans…), et les appels d'offres numériques de Savoie (BOAMP) ;
+2. **étudie** une douzaine de prospects avec Claude : recherche web, audit du site, score, offre adaptée, brouillon d'e-mail ;
+3. **t'envoie un résumé sur Telegram** à 8 h, avec une carte par brouillon : *Envoyer*, *Modifier* ou *Ignorer*. **Aucun e-mail ne part sans ta validation**, et l'envoi demande une confirmation ;
+4. **lit ta boîte mail** (si IMAP est configuré) : il repère les réponses, gère les « stop » et transforme les alertes Codeur.com ou Malt en opportunités ;
+5. **prépare les relances** une semaine après un e-mail resté sans réponse.
 
-To learn more about Next.js, take a look at the following resources:
+Tout est visible dans le tableau de bord : prospects, journal de chaque action, tâches, opportunités.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Claude tourne sur **ton abonnement**, sans frais d'API : le conteneur embarque Claude Code, authentifié par un jeton longue durée.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Mettre en route sur le VPS
 
-## Deploy on Vercel
+Prérequis : un VPS avec Docker, et un nom de domaine pointant vers lui (ex. `prospection.alpentic.com`).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. **Le bot Telegram.** Écris à [@BotFather](https://t.me/BotFather), `/newbot`, et garde le jeton.
+2. **Le jeton Claude.** Sur ton Mac : `claude setup-token`, et garde le jeton.
+3. **Sur le VPS :**
+   ```bash
+   mkdir -p ~/alpentic && cd ~/alpentic
+   # copie deploy/.env.example en .env et remplis-le
+   chmod 600 .env
+   ```
+   Laisse `TELEGRAM_CHAT_ID` vide au début : après le premier déploiement, écris `/start` à ton bot, il te répond ton identifiant. Mets-le dans `.env` puis `docker compose up -d`.
+4. **Dans GitHub** (*Settings > Secrets and variables > Actions*), crée `VPS_HOST`, `VPS_USER` et `VPS_SSH_KEY` (une clé SSH dédiée au déploiement, dont la clé publique est dans `~/.ssh/authorized_keys` du VPS).
+5. Pousse sur `main`, ou lance le workflow *Deploy prospection* à la main.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Le déploiement teste le code, construit l'image, la publie sur GitHub Container Registry, met à jour le VPS et vérifie que le service répond.
+
+La base PostgreSQL n'est pas exposée sur internet. Elle est sauvegardée chaque nuit à 4 h dans `~/alpentic/backups` (14 jours conservés).
+
+### Commandes utiles
+
+```bash
+docker compose logs -f prospect                  # suivre l'agent
+docker compose exec prospect node src/cli.ts collect   # lancer une tâche à la main
+docker compose exec prospect node src/cli.ts enrich 12 45   # étudier des prospects précis
+```
+
+Sur Telegram : `/resume`, `/stats`, `/chercher`, `/etudier`, `/pause`, `/reprendre`. Tu peux aussi écrire normalement (« réécris le mail du prospect 12 en plus court ») : l'agent propose l'action et attend ton accord.
+
+### Développer
+
+```bash
+cd prospect
+npm install
+docker run -d --name alpentic-pg -e POSTGRES_PASSWORD=test -p 54329:5432 postgres:18-alpine
+npm test           # 43 tests, sur une vraie base PostgreSQL
+npm run typecheck
+```
+
+Node 26 exécute le TypeScript directement : pas d'étape de compilation.
+
+### Règles de prospection
+
+- Un e-mail ne part qu'après deux appuis dans Telegram, dans la limite de `MAIL_DAILY_CAP` par jour.
+- Chaque e-mail indique comment ne plus être contacté. Une réponse « stop » est respectée automatiquement et définitivement.
+- Une société n'est contactée qu'une fois, même si elle a plusieurs établissements.
+- L'agent n'utilise que des adresses publiées par l'établissement lui-même. Il n'en invente jamais.
+- Pas d'aspiration de LinkedIn, Malt ou Facebook : les plateformes passent par leurs alertes e-mail.

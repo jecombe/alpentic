@@ -1,0 +1,40 @@
+import type { App } from "./app.ts";
+import { loadConfig } from "./config.ts";
+import { connect, migrate } from "./db/index.ts";
+import { askClaude } from "./ai/claude.ts";
+import { smtpMailer } from "./mail/send.ts";
+import { createBot, type JobName } from "./bot/index.ts";
+import { makeRunner } from "./jobs/runner.ts";
+
+// Lancer une tâche à la main : npm run job -- collect | enrich | digest | inbox | migrate
+// (dans le conteneur : docker compose exec prospect node src/cli.ts enrich)
+
+const name = process.argv[2];
+const jobs = ["collect", "enrich", "digest", "inbox"];
+if (!name || ![...jobs, "migrate"].includes(name)) {
+  console.error(`Usage : node src/cli.ts <${[...jobs, "migrate"].join("|")}> [ids de prospects pour enrich]`);
+  process.exit(1);
+}
+
+const config = loadConfig();
+const sql = connect(config.DATABASE_URL);
+try {
+  const applied = await migrate(sql);
+  if (name === "migrate") {
+    console.log(applied.length ? `Appliquées : ${applied.join(", ")}` : "Base déjà à jour");
+  } else {
+    const app: App = {
+      sql,
+      config,
+      ai: (req) => askClaude({ bin: config.CLAUDE_BIN, model: config.CLAUDE_MODEL, timeoutMs: config.CLAUDE_TIMEOUT_MS }, req),
+      mailer: smtpMailer(config),
+      notify: { text: async () => {}, draftCard: async () => {}, opportunity: async () => {} },
+    };
+    app.notify = createBot(app, async () => ({})).notifier;
+    const leadIds = process.argv.slice(3).map(Number).filter(Number.isInteger);
+    const stats = await makeRunner(app)(name as JobName, { leadIds });
+    console.log(JSON.stringify(stats, null, 2));
+  }
+} finally {
+  await sql.end({ timeout: 5 });
+}

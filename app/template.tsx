@@ -1,0 +1,27 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+
+const names: Record<string, string> = {
+  "/": "Alpentic",
+  "/web-ia": "Web & IA",
+  "/diagnostic": "Diagnostic",
+  "/projets": "Projets",
+  "/design-system": "Design system",
+};
+
+// Rejoué à chaque changement de page : un rideau encre se lève avec le nom de la page
+export default function Template({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  return (
+    <>
+      <div aria-hidden className="curtain flex items-center justify-center">
+        <p className="curtain-label flex items-center gap-4 font-serif text-[clamp(2.5rem,6vw,5rem)] font-light tracking-[-0.03em]">
+          <span className="h-3 w-3 rounded-full bg-signal" />
+          {names[pathname] ?? "Alpentic"}
+        </p>
+      </div>
+      {children}
+    </>
+  );
+}

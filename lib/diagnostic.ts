@@ -1,0 +1,91 @@
+// Parcours du diagnostic IA : questions guidées, puis l'IA propose une solution sur mesure.
+// Partagé entre le composant de chat et la route API.
+
+export type Profile = {
+  secteur: string;
+  tensions: string[];
+  taille: string;
+  outils: string;
+  precision: string;
+};
+
+export type Question = {
+  key: keyof Profile;
+  ask: string;
+  choices: string[];
+  multi?: boolean;
+  // Champ libre : placeholder affiché dans la zone de saisie
+  free?: string;
+  // Réponse « Autre » ou « Passer » qui bascule sur la saisie libre / passe la question
+  skip?: string;
+};
+
+export const questions: Question[] = [
+  {
+    key: "secteur",
+    ask: "Bonjour, je suis l'assistant d'Alpentic. En deux minutes, je regarde avec vous où un site ou l'IA vous ferait gagner du temps. Pour commencer : quel est votre secteur d'activité ?",
+    choices: ["Hébergement & conciergerie", "Restaurant & bar", "Commerce & location", "Artisan & BTP", "Immobilier", "Santé & services"],
+    free: "Ou décrivez votre activité…",
+  },
+  {
+    key: "tensions",
+    ask: "Merci. Où est-ce que ça coince le plus en ce moment ? Choisissez tout ce qui vous parle.",
+    choices: [
+      "Trop de messages et d'appels répétitifs",
+      "Réservations et planning",
+      "Devis, factures et relances",
+      "Avis Google et réputation",
+      "Site web absent ou daté",
+      "Clients étrangers, traductions",
+    ],
+    multi: true,
+    free: "Autre chose ? Écrivez-le ici…",
+  },
+  {
+    key: "taille",
+    ask: "Vous êtes combien dans l'équipe, saisonniers compris ?",
+    choices: ["Seul·e", "2 à 5", "6 à 20", "Plus de 20"],
+  },
+  {
+    key: "outils",
+    ask: "Quels logiciels utilisez-vous déjà au quotidien ? (réservation, caisse, devis, agenda, messagerie…)",
+    choices: [],
+    free: "Ex. Lodgify, Zenchef, Obat, Google Agenda…",
+    skip: "Aucun / je ne sais pas",
+  },
+  {
+    key: "precision",
+    ask: "Dernière question : en une phrase, qu'est-ce qui vous prend le plus de temps dans une semaine type ?",
+    choices: [],
+    free: "Ex. je réponds aux mêmes questions de clients le soir…",
+    skip: "Passer",
+  },
+];
+
+export const emptyProfile: Profile = { secteur: "", tensions: [], taille: "", outils: "", precision: "" };
+
+export const LIMITS = { field: 300, messages: 14, userText: 800 };
+
+export function cleanProfile(input: unknown): Profile | null {
+  if (!input || typeof input !== "object") return null;
+  const p = input as Record<string, unknown>;
+  const str = (v: unknown) => (typeof v === "string" ? v.slice(0, LIMITS.field).trim() : "");
+  const profile: Profile = {
+    secteur: str(p.secteur),
+    tensions: Array.isArray(p.tensions) ? p.tensions.slice(0, 10).map(str).filter(Boolean) : [],
+    taille: str(p.taille),
+    outils: str(p.outils),
+    precision: str(p.precision),
+  };
+  return profile.secteur ? profile : null;
+}
+
+export function profileToText(p: Profile) {
+  return [
+    `Secteur : ${p.secteur}`,
+    `Points de tension : ${p.tensions.join(", ") || "non précisé"}`,
+    `Taille de l'équipe : ${p.taille || "non précisée"}`,
+    `Outils actuels : ${p.outils || "non précisés"}`,
+    `Ce qui prend le plus de temps : ${p.precision || "non précisé"}`,
+  ].join("\n");
+}

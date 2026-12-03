@@ -1,0 +1,56 @@
+import { Cron } from "croner";
+import type { App } from "../app.ts";
+import { getSetting, track } from "../db/index.ts";
+import type { JobName } from "../bot/index.ts";
+import { collectLeads, collectTenders } from "./collect.ts";
+import { enrichLeads } from "./enrich.ts";
+import { sendDigest } from "./digest.ts";
+import { checkInbox } from "./inbox.ts";
+
+// Exécute une tâche en l'enregistrant dans `runs`. Une même tâche ne tourne jamais deux fois
+// en parallèle (planning + commande Telegram au même moment).
+
+const running = new Set<JobName>();
+
+export function makeRunner(app: App) {
+  return async function runJob(name: JobName, args: { leadIds?: number[] } = {}): Promise<Record<string, unknown>> {
+    if (running.has(name)) throw new Error("cette tâche tourne déjà");
+    running.add(name);
+    try {
+      return await track(app.sql, name, async () => {
+        switch (name) {
+          case "collect": {
+            const leads = await collectLeads(app);
+            const tenders = await collectTenders(app).catch((e: unknown) => ({ tendersError: String(e) }));
+            return { ...leads, ...tenders };
+          }
+          case "enrich":
+            return enrichLeads(app, { leadIds: args.leadIds });
+          case "digest":
+            return sendDigest(app);
+          case "inbox":
+            return checkInbox(app);
+        }
+      });
+    } finally {
+      running.delete(name);
+    }
+  };
+}
+
+export function schedule(app: App, runJob: ReturnType<typeof makeRunner>) {
+  const plan: [JobName, string][] = [
+    ["collect", app.config.CRON_COLLECT],
+    ["enrich", app.config.CRON_ENRICH],
+    ["digest", app.config.CRON_DIGEST],
+    ["inbox", app.config.CRON_INBOX],
+  ];
+  return plan.map(
+    ([name, pattern]) =>
+      new Cron(pattern, { timezone: app.config.TZ_NAME, protect: true, name }, async () => {
+        // La lecture des réponses continue même en pause : on ne veut rater ni un « stop » ni un client
+        if (name !== "inbox" && (await getSetting(app.sql, "paused", false))) return;
+        await runJob(name).catch((err: unknown) => console.error(`[${name}]`, err));
+      }),
+  );
+}

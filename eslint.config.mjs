@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Service de prospection : vérifié par son propre tsc et ses tests
+    "prospect/**",
   ]),
 ]);
 

@@ -1,0 +1,70 @@
+import { convertToModelMessages, createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage } from "ai";
+import { cases, iaOffers, webOffers, type Offer } from "@/lib/content";
+import { cleanProfile, LIMITS, profileToText } from "@/lib/diagnostic";
+
+const offerLines = (offers: Offer[]) => offers.map((o) => `- ${o.name} (${o.price}) : ${o.pitch} Inclus : ${o.includes.join(", ")}.`).join("\n");
+
+const CATALOGUE = `
+SITES WEB
+${offerLines(webOffers)}
+
+INTÉGRATION IA ET AUTOMATISATION
+${offerLines(iaOffers)}
+
+EXEMPLES DÉJÀ PROPOSÉS
+${cases.map((c) => `- ${c.who} (${c.size}) : avant, ${c.before} Solution : ${c.fix} Objectif : ${c.goal}`).join("\n")}
+`;
+
+function instructions(profile: string) {
+  return `Tu es l'assistant diagnostic d'Alpentic, le studio web et IA de Jérémy, développeur basé à Bourg-Saint-Maurice (Savoie). Alpentic crée des sites web, intègre l'IA dans les logiciels que les entreprises utilisent déjà et automatise les tâches répétitives. Alpentic démarre : les prix sont volontairement accessibles. Pas de formation d'équipe pour le moment, ne la propose pas. Jérémy se déplace partout en Savoie.
+
+Le prospect vient de répondre à un questionnaire :
+${profile}
+
+Catalogue Alpentic (prix HT, seuls prix que tu peux citer) :
+${CATALOGUE}
+
+TA PREMIÈRE RÉPONSE : une proposition sur mesure, en français, vouvoiement, ton direct et chaleureux, sans jargon.
+Structure exacte, en Markdown simple :
+1. Une phrase qui reformule son problème avec ses mots et son secteur.
+2. "## Ce que je vous propose" puis 2 ou 3 actions concrètes, chacune en puce "- **Titre court** : explication en une ou deux phrases, en citant l'outil qu'il utilise déjà quand c'est pertinent."
+3. "## Ce que ça change" puis 2 ou 3 puces avec des gains réalistes et prudents (ex. "plusieurs heures par semaine"), jamais de chiffres inventés présentés comme garantis.
+4. "## Budget indicatif" puis une puce par offre du catalogue concernée avec son prix, et une phrase précisant que tout commence par un appel découverte offert pour affiner les besoins, avant un devis chiffré. Ne mentionne le référent technique (200 €/h, frais de déplacement en sus) que si un accompagnement ponctuel est pertinent.
+5. Une dernière phrase qui l'invite à demander son devis gratuit avec le bouton juste en dessous (Jérémy répond sous 24h).
+Maximum 230 mots.
+
+ENSUITE : réponds aux questions de suivi en 120 mots maximum, toujours en lien avec son activité. Si on te demande autre chose que les services d'Alpentic, ramène poliment la conversation au projet. Ne promets jamais de délai ou de prix ferme : le devis final vient de Jérémy. N'invente pas de références clients. Ne demande pas de coordonnées dans le texte : un formulaire s'en charge.`;
+}
+
+export async function POST(req: Request) {
+  const body = (await req.json().catch(() => null)) as { messages?: UIMessage[]; profile?: unknown } | null;
+  const profile = cleanProfile(body?.profile);
+  const messages = body?.messages;
+  if (!profile || !Array.isArray(messages) || messages.length === 0) {
+    return Response.json({ error: "Requête invalide." }, { status: 400 });
+  }
+  if (messages.length > LIMITS.messages) {
+    return Response.json({ error: "La conversation est terminée : demandez votre devis pour continuer avec Jérémy." }, { status: 429 });
+  }
+
+  // Seuls les textes de l'utilisateur et de l'assistant passent, tronqués
+  const safe: UIMessage[] = messages
+    .filter((m) => m.role === "user" || m.role === "assistant")
+    .map((m) => ({
+      ...m,
+      parts: m.parts
+        .filter((p) => p.type === "text")
+        .map((p) => ({ ...p, text: m.role === "user" ? p.text.slice(0, LIMITS.userText) : p.text })),
+    }));
+
+  const result = streamText({
+    model: "anthropic/claude-sonnet-5.5",
+    instructions: instructions(profileToText(profile)),
+    messages: await convertToModelMessages(safe),
+    maxOutputTokens: 900,
+  });
+
+  return createUIMessageStreamResponse({
+    stream: toUIMessageStream({ stream: result.stream }),
+  });
+}

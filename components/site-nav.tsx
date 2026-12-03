@@ -1,0 +1,222 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import gsap from "gsap";
+import LocalTime from "@/components/local-time";
+import { EMAIL } from "@/lib/content";
+
+const links = [
+  { href: "/", label: "Accueil" },
+  { href: "/web-ia", label: "Web & IA" },
+  { href: "/diagnostic", label: "Diagnostic IA" },
+  { href: "/projets", label: "Projets" },
+];
+
+// Texte qui roule vers le haut au survol du parent (.group)
+function Roll({ children }: { children: string }) {
+  return (
+    <span className="roll">
+      <span>{children}</span>
+      <span aria-hidden>{children}</span>
+    </span>
+  );
+}
+
+// Bord gauche du panneau : courbe au départ, qui se redresse à l'ouverture
+const CURVE_OPEN = "M100 0 L100 1000 L100 1000 Q100 500 100 0 Z";
+const CURVE_BENT = "M100 0 L100 1000 L100 1000 Q0 500 100 0 Z";
+
+export default function SiteNav() {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const curveRef = useRef<SVGPathElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const first = useRef(true);
+
+  // Le bouton rond apparaît dès qu'on quitte le haut de page
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 140);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Ouverture / fermeture du panneau
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    if (first.current) {
+      first.current = false;
+      gsap.set(panel, { xPercent: 100 });
+      return;
+    }
+    const items = panel.querySelectorAll("[data-menu-item]");
+    const tl = gsap.timeline();
+    if (open) {
+      tl.set(panel, { visibility: "visible" })
+        .to(panel, { xPercent: 0, duration: 0.9, ease: "power4.inOut" })
+        .fromTo(curveRef.current, { attr: { d: CURVE_BENT } }, { attr: { d: CURVE_OPEN }, duration: 0.9, ease: "power3.out" }, 0)
+        .fromTo(items, { x: 80, opacity: 0 }, { x: 0, opacity: 1, duration: 0.9, ease: "power3.out", stagger: 0.06 }, 0.25);
+    } else {
+      tl.to(curveRef.current, { attr: { d: CURVE_BENT }, duration: 0.6, ease: "power2.in" }, 0)
+        .to(panel, { xPercent: 100, duration: 0.7, ease: "power4.inOut" }, 0)
+        .set(panel, { visibility: "hidden" });
+    }
+    return () => {
+      tl.kill();
+    };
+  }, [open]);
+
+  // Bouton aimanté
+  useEffect(() => {
+    const btn = btnRef.current;
+    if (!btn || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    const move = (e: PointerEvent) => {
+      const r = btn.getBoundingClientRect();
+      gsap.to(btn, { x: (e.clientX - r.left - r.width / 2) * 0.4, y: (e.clientY - r.top - r.height / 2) * 0.4, duration: 0.5, ease: "power3" });
+    };
+    const leave = () => gsap.to(btn, { x: 0, y: 0, duration: 1, ease: "elastic.out(1, 0.35)" });
+    btn.addEventListener("pointermove", move);
+    btn.addEventListener("pointerleave", leave);
+    return () => {
+      btn.removeEventListener("pointermove", move);
+      btn.removeEventListener("pointerleave", leave);
+    };
+  }, []);
+
+  const showButton = scrolled || open;
+
+  return (
+    <>
+      {/* Barre du haut : défile avec la page */}
+      <header className="absolute inset-x-0 top-0 z-30 flex items-center justify-between px-[var(--gutter)] py-6 text-[0.95rem] text-white mix-blend-difference">
+        <Link href="/" className="group flex items-center gap-1.5">
+          <span className="inline-block transition-transform duration-700 ease-[var(--ease-out)] group-hover:rotate-[360deg]">©</span>
+          {/* Les deux libellés partagent la même case : la largeur suit le plus long, rien n'est coupé */}
+          <span className="inline-grid overflow-hidden">
+            <span className="[grid-area:1/1] transition-transform duration-500 ease-[var(--ease-out)] group-hover:-translate-y-full">Alpentic</span>
+            <span aria-hidden className="[grid-area:1/1] translate-y-full whitespace-nowrap transition-transform duration-500 ease-[var(--ease-out)] group-hover:translate-y-0">
+              Bourg-Saint-Maurice
+            </span>
+          </span>
+        </Link>
+
+        <nav aria-label="Navigation principale" className="hidden md:block">
+          <ul className="flex gap-7">
+            {links.slice(1).map((l) => {
+              const active = pathname === l.href;
+              return (
+                <li key={l.href}>
+                  <Link href={l.href} aria-current={active ? "page" : undefined} className="group relative flex flex-col items-center">
+                    <Roll>{l.label}</Roll>
+                    <span className={`absolute -bottom-2.5 h-1.5 w-1.5 rounded-full bg-current transition-transform duration-300 ${active ? "scale-100" : "scale-0 group-hover:scale-100"}`} />
+                  </Link>
+                </li>
+              );
+            })}
+            <li>
+              <a href="#contact" className="group relative flex flex-col items-center">
+                <Roll>Contact</Roll>
+                <span className="absolute -bottom-2.5 h-1.5 w-1.5 scale-0 rounded-full bg-current transition-transform duration-300 group-hover:scale-100" />
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </header>
+
+      {/* Bouton rond flottant (toujours visible sur mobile) */}
+      <button
+        ref={btnRef}
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls="menu-panel"
+        aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
+        className={`fixed right-[var(--gutter)] top-4 z-[56] flex h-14 w-14 items-center justify-center rounded-full ring-1 ring-chalk/15 transition-[scale,background-color] duration-500 ease-[var(--ease-out)] sm:h-[4.5rem] sm:w-[4.5rem] ${
+          open ? "bg-signal" : "bg-ink"
+        } ${showButton ? "scale-100" : "scale-100 md:scale-0"}`}
+      >
+        <span className="relative block h-3 w-6">
+          <span className={`absolute left-0 h-px w-full transition-all duration-500 ${open ? "top-1/2 rotate-45 bg-ink" : "top-0 bg-chalk"}`} />
+          <span className={`absolute left-0 h-px w-full transition-all duration-500 ${open ? "top-1/2 -rotate-45 bg-ink" : "top-full bg-chalk"}`} />
+        </span>
+      </button>
+
+      {/* Voile sur la page */}
+      <div
+        aria-hidden
+        onClick={() => setOpen(false)}
+        className={`fixed inset-0 z-[54] bg-ink/40 transition-opacity duration-700 ${open ? "opacity-100" : "pointer-events-none opacity-0"}`}
+      />
+
+      {/* Panneau */}
+      <div
+        ref={panelRef}
+        id="menu-panel"
+        data-lenis-prevent
+        aria-hidden={!open}
+        style={{ visibility: "hidden" }}
+        className="fixed inset-y-0 right-0 z-[55] w-full bg-ink text-chalk sm:w-[min(34rem,100vw)]"
+      >
+        <svg aria-hidden viewBox="0 0 100 1000" preserveAspectRatio="none" className="absolute inset-y-0 right-full hidden h-full w-24 fill-ink sm:block">
+          <path ref={curveRef} d={CURVE_BENT} />
+        </svg>
+
+        <div className="flex h-full flex-col justify-between overflow-y-auto px-8 pb-8 pt-28 sm:px-14">
+          <div>
+            <p data-menu-item className="t-label border-b border-chalk/20 pb-4 text-chalk/50">
+              Navigation
+            </p>
+            <ul className="mt-8 space-y-1">
+              {links.map((l) => {
+                const active = pathname === l.href;
+                return (
+                  <li key={l.href} data-menu-item>
+                    <Link
+                      href={l.href}
+                      onClick={() => setOpen(false)}
+                      tabIndex={open ? 0 : -1}
+                      className="group flex items-center gap-5 py-1 font-serif text-[clamp(2.4rem,5.4vw,3.8rem)] leading-[1.08] tracking-[-0.03em]"
+                    >
+                      <span className={`h-2.5 w-2.5 shrink-0 rounded-full bg-chalk transition-transform duration-300 ${active ? "scale-100" : "scale-0 group-hover:scale-100"}`} />
+                      <span className="transition-transform duration-500 ease-[var(--ease-out)] group-hover:translate-x-2">{l.label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          <div data-menu-item className="grid grid-cols-2 gap-6 border-t border-chalk/20 pt-4 text-[0.95rem]">
+            <div>
+              <p className="t-label text-chalk/50">Écrire</p>
+              <a href={`mailto:${EMAIL}`} tabIndex={open ? 0 : -1} className="link-u mt-2 inline-block break-all">
+                {EMAIL}
+              </a>
+            </div>
+            <div>
+              <p className="t-label text-chalk/50">Basé à</p>
+              <p className="mt-2">
+                Bourg-Saint-Maurice
+                <br />
+                <span className="text-chalk/50">
+                  <LocalTime />
+                </span>
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

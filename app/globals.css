@@ -1,26 +1,354 @@
 @import "tailwindcss";
 
+/* ──────────────────────────────────────────────────────────────
+   Design system Alpentic — voir DESIGN.md
+   ────────────────────────────────────────────────────────────── */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Couleurs : papier, encre, et un seul signal */
+  /* Neige froide, nuit de station, et l'ambre des phares de dameuse */
+  --paper: #edf0f2;
+  --paper-2: #dfe4e9;
+  --chalk: #f8fafb;
+  --ink: #0a1630;
+  --muted: #586880;
+  --glacier: #8ea4bf;
+  --rule: rgb(10 22 48 / 0.14);
+  --signal: #ffb13b;
+
+  /* Rythme */
+  --gutter: clamp(1rem, 2.2vw, 2rem);
+  --section: clamp(6rem, 13vw, 11rem);
+
+  /* Mouvement */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-inout: cubic-bezier(0.7, 0, 0.2, 1);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-chalk: var(--chalk);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-signal: var(--signal);
+  --color-glacier: var(--glacier);
+  --font-serif: var(--font-archivo);
+  --font-sans: var(--font-archivo);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* Échelle typographique : une seule famille, Archivo, jouée sur l'axe de largeur */
+@utility t-display {
+  font-family: var(--font-archivo);
+  font-weight: 300;
+  font-variation-settings: "wdth" 125;
+  font-size: clamp(2.9rem, 8.6vw, 9.5rem);
+  line-height: 0.9;
+  letter-spacing: -0.045em;
+}
+@utility t-h1 {
+  font-family: var(--font-archivo);
+  font-weight: 300;
+  font-variation-settings: "wdth" 125;
+  font-size: clamp(2.5rem, 6.2vw, 6.5rem);
+  line-height: 0.92;
+  letter-spacing: -0.04em;
+}
+@utility t-h2 {
+  font-family: var(--font-archivo);
+  font-weight: 300;
+  font-variation-settings: "wdth" 122;
+  font-size: clamp(2rem, 4.2vw, 4.4rem);
+  line-height: 0.96;
+  letter-spacing: -0.035em;
+}
+@utility t-h3 {
+  font-family: var(--font-archivo);
+  font-weight: 400;
+  font-variation-settings: "wdth" 115;
+  font-size: clamp(1.5rem, 2.3vw, 2.2rem);
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+}
+@utility t-lead {
+  font-weight: 300;
+  font-variation-settings: "wdth" 110;
+  font-size: clamp(1.5rem, 3vw, 3.1rem);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+@utility t-label {
+  font-family: var(--font-archivo);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  font-weight: 500;
+  font-variation-settings: "wdth" 112;
+  letter-spacing: 0.005em;
+}
+/* Journal des agents : seul usage de la chasse fixe */
+@utility t-log {
+  font-family: var(--font-geist-mono);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+/* La « serif » d'avant devient la version élargie d'Archivo */
+.font-serif {
+  font-variation-settings: "wdth" 125;
+  font-weight: 300;
+}
+h1 em,
+h2 em,
+.t-h1 em,
+.t-h2 em,
+.t-display em {
+  font-style: normal;
+}
+
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+::selection {
+  background: var(--signal);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* Grain papier */
+.grain {
+  pointer-events: none;
+  position: fixed;
+  inset: -50%;
+  z-index: 60;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: grain 0.8s steps(4) infinite;
+}
+@keyframes grain {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(-3%, 2%); }
+  50% { transform: translate(2%, -3%); }
+  75% { transform: translate(-1%, 3%); }
+}
+
+/* Masque des lignes révélées */
+.line-mask {
+  display: block;
+  overflow: hidden;
+  padding: 0.1em 0 0.08em;
+  margin: -0.1em 0 -0.08em;
+}
+.line-mask > span {
+  display: block;
+}
+
+/* Lien souligné qui se redessine au survol */
+.link-u {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat;
+  transition: background-size 0.6s var(--ease-out);
+}
+.link-u:hover {
+  background-size: 0 1px;
+  background-position: 100% 100%;
+  animation: link-redraw 0.6s var(--ease-out) 0.35s forwards;
+}
+@keyframes link-redraw {
+  from { background-size: 0 1px; background-position: 0 100%; }
+  to { background-size: 100% 1px; background-position: 0 100%; }
+}
+
+/* Ligne d'index : fond qui monte depuis le bas au survol */
+.row-fill {
+  position: relative;
+  isolation: isolate;
+}
+.row-fill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--signal);
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 0.6s var(--ease-out);
+}
+.row-fill:hover::before {
+  transform: scaleY(1);
+}
+
+/* Texte qui roule au survol */
+.roll {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+}
+.roll > span {
+  display: block;
+  transition: transform 0.55s var(--ease-out);
+}
+.roll > span + span {
+  position: absolute;
+  left: 0;
+  top: 100%;
+}
+.group:hover .roll > span {
+  transform: translateY(-100%);
+}
+
+/* Rideau de transition entre les pages */
+.curtain {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100lvh;
+  z-index: 80;
+  background: var(--ink);
+  color: var(--chalk);
+  pointer-events: none;
+  animation: curtain-out 1s var(--ease-inout) 0.45s forwards;
+}
+.curtain::after {
+  content: "";
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  top: calc(100% - 1px);
+  height: 14vh;
+  background: inherit;
+  border-radius: 0 0 50% 50%;
+}
+.curtain-label {
+  animation: curtain-label 0.9s var(--ease-out) both;
+}
+@keyframes curtain-out {
+  to { transform: translateY(calc(-100% - 15vh)); }
+}
+@keyframes curtain-label {
+  0% { opacity: 0; transform: translateY(30px); }
+  40%, 60% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-20px); }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+}
+
+@media (hover: hover) {
+  body.has-cursor,
+  body.has-cursor a,
+  body.has-cursor button,
+  body.has-cursor summary {
+    cursor: none;
+  }
+}
+
+/* Ciel de nuit derrière la scène 3D */
+.night-sky {
+  background:
+    radial-gradient(120% 70% at 70% 0%, rgb(43 74 120 / 0.55), transparent 60%),
+    radial-gradient(80% 50% at 10% 100%, rgb(255 177 59 / 0.07), transparent 70%),
+    var(--ink);
+}
+
+/* Boutons */
+.btn-amber,
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3rem;
+  padding: 0 1.35rem;
+  border-radius: 999px;
+  font-weight: 500;
+  font-variation-settings: "wdth" 110;
+  transition: transform 0.5s var(--ease-out), background-color 0.3s, color 0.3s;
+}
+.btn-amber {
+  background: var(--signal);
+  color: var(--ink);
+}
+.btn-amber:hover {
+  transform: translateY(-2px);
+  background: #ffc466;
+}
+.btn-ghost {
+  box-shadow: inset 0 0 0 1px rgb(248 250 251 / 0.3);
+}
+.btn-ghost:hover {
+  background: var(--chalk);
+  color: var(--ink);
+}
+
+/* Entrée du hero, après le rideau et le titre */
+.hero-rise {
+  animation: hero-rise 1.1s var(--ease-out) 1.7s both;
+}
+@keyframes hero-rise {
+  from { opacity: 0; transform: translateY(24px); }
+}
+
+/* Journal des agents : la nouvelle ligne glisse en place */
+.log-row:last-child {
+  animation: log-in 0.7s var(--ease-out) both;
+}
+@keyframes log-in {
+  from { transform: translateY(10px); clip-path: inset(0 0 100% 0); }
+  to { transform: none; clip-path: inset(0 0 0 0); }
+}
+
+/* Sur téléphone, le texte des chapitres passe sous la forme 3D, sur un fond qui le détache */
+@media (max-width: 767px) {
+  .chapter-card {
+    margin-inline: calc(var(--gutter) * -1);
+    padding: 2.5rem var(--gutter) 0;
+    background: linear-gradient(to bottom, transparent, var(--ink) 2.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .log-row:last-child,
+  .hero-rise {
+    animation: none;
+  }
+  .grain {
+    animation: none;
+  }
+  .curtain {
+    display: none;
+  }
+  .row-fill::before,
+  .roll > span,
+  .link-u {
+    transition: none;
+  }
+}
+
+/* Bascule des offres IA / Web : le panneau affiché remonte en fondu */
+.offer-panel:not([hidden]) {
+  animation: offer-in 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes offer-in {
+  from { opacity: 0; transform: translateY(16px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .offer-panel:not([hidden]) { animation: none; }
 }
