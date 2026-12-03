@@ -37,12 +37,12 @@ export function testConfig(over: Record<string, string> = {}): Config {
   });
 }
 
-export type Recorded = { texts: string[]; cards: number[]; opportunities: number[]; mails: { to: string; subject: string; text: string }[]; aiCalls: { system: string; prompt: string; tools?: string[] }[] };
+export type Recorded = { texts: string[]; cards: number[]; opportunities: number[]; mails: { to: string; subject: string; text: string }[]; aiCalls: { system: string; prompt: string; tools?: string[]; model?: string }[] };
 
 // Une IA de test : renvoie, dans l'ordre, les réponses qu'on lui donne
 export function fakeAi(rec: Recorded, answers: unknown[]): Ai {
   return (async (req) => {
-    rec.aiCalls.push({ system: req.system, prompt: req.prompt, tools: req.tools });
+    rec.aiCalls.push({ system: req.system, prompt: req.prompt, tools: req.tools, model: req.model });
     if (!answers.length) throw new Error("IA de test : plus de réponse prévue");
     const next = answers.shift();
     if (next instanceof Error) throw next;

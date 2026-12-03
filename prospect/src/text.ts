@@ -1,6 +1,9 @@
 // Libellés des statistiques de tâches, accordés au nombre
 const WORDS: Record<string, [string, string]> = {
   found: ["trouvé", "trouvés"],
+  triaged: ["trié", "triés"],
+  kept: ["gardé au tri", "gardés au tri"],
+  dropped: ["écarté au tri", "écartés au tri"],
   added: ["nouveau", "nouveaux"],
   studied: ["étudié", "étudiés"],
   drafts: ["brouillon", "brouillons"],

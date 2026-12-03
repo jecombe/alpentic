@@ -75,12 +75,12 @@ export async function applyResearch(app: App, lead: LeadRow, r: Research, speed:
 
 export async function enrichLeads(app: App, opts: { limit?: number; leadIds?: number[]; fetchImpl?: typeof fetch } = {}) {
   const limit = opts.limit ?? app.config.ENRICH_PER_RUN;
-  // Priorité aux établissements récents (ils ont tout à construire), puis aux plus anciens en attente
+  // Priorité aux mieux notés au tri, puis aux établissements récents (ils ont tout à construire)
   const leads = opts.leadIds?.length
     ? await app.sql<LeadRow[]>`SELECT * FROM leads WHERE id IN ${app.sql(opts.leadIds)}`
     : await app.sql<LeadRow[]>`
         SELECT * FROM leads WHERE status = 'new' AND research_error IS NULL
-        ORDER BY opened_on DESC NULLS LAST, created_at
+        ORDER BY triaged_at IS NULL, triage DESC NULLS LAST, opened_on DESC NULLS LAST, created_at
         LIMIT ${limit}
       `;
 

@@ -61,6 +61,29 @@ export function researchPrompt(lead: { name: string; legal_name: string | null; 
 - Ouvert depuis : ${lead.opened_on ?? "inconnu"}`;
 }
 
+// ── Tri rapide, par lots, sans recherche web ────────────────────────────────
+export const triageSchema = z.object({
+  items: z.array(
+    z.object({
+      id: z.number().int(),
+      score: z.number().int().min(0).max(100).describe("chances que ce soit un client pour Alpentic"),
+      reason: z.string().describe("quelques mots"),
+    }),
+  ),
+});
+
+export const triageSystem = `${ABOUT}
+
+On te donne une liste d'entreprises de Tarentaise tirées de l'annuaire officiel : nom commercial,
+raison sociale, activité, commune, date d'ouverture. Sans chercher sur le web, estime pour chacune
+si elle vaut une étude approfondie par Alpentic.
+Note haut : commerce ou hébergement qui reçoit une clientèle (restaurant, hôtel, chalet commercial,
+loueur de ski, agence, conciergerie, artisan avec une enseigne), surtout s'il vient d'ouvrir.
+Note bas : société civile immobilière, holding, société de patrimoine ou de gestion sans clientèle,
+particulier qui loue un seul logement (le nom est celui d'une personne), structure administrative,
+filiale d'un grand groupe.
+Réponds pour chaque id reçu, sans en oublier.`;
+
 // ── Réécriture d'un brouillon sur demande (depuis Telegram) ──────────────────
 export const rewriteSchema = z.object({ subject: z.string(), body: z.string() });
 

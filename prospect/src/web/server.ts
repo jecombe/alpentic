@@ -269,6 +269,7 @@ export function createServer(app: App) {
           <section class="card">
             <h2>Fiche</h2>
             <dl class="facts">
+              <dt>Tri</dt><dd>${l.triage !== null ? html`${l.triage} / 100${l.triage_reason ? html` <span class="muted">(${l.triage_reason})</span>` : ""}` : "—"}</dd>
               <dt>Score</dt><dd><span class="score ${(l.score ?? 0) >= 75 ? "hi" : ""}">${l.score ?? "—"}</span>${l.score !== null ? " / 100" : ""}</dd>
               <dt>Offre</dt><dd>${l.offer ?? "—"}</dd>
               <dt>Site</dt><dd>${l.website ? html`<a href="${l.website}" target="_blank" rel="noopener noreferrer">${l.website}</a>` : "aucun trouvé"}</dd>

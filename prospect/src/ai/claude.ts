@@ -32,7 +32,7 @@ function sandbox() {
 
 export async function askClaude<S extends z.ZodType>(
   opts: ClaudeOptions,
-  req: { system: string; prompt: string; schema: S; tools?: string[] },
+  req: { system: string; prompt: string; schema: S; tools?: string[]; model?: string },
 ): Promise<{ data: z.infer<S>; usage: ClaudeUsage }> {
   const { dir, mcp } = await sandbox();
   const tools = req.tools ?? [];
@@ -40,7 +40,7 @@ export async function askClaude<S extends z.ZodType>(
     "-p",
     "--output-format", "json",
     "--json-schema", JSON.stringify(jsonSchema(req.schema)),
-    "--model", opts.model,
+    "--model", req.model ?? opts.model,
     "--system-prompt", req.system,
     "--tools", tools.join(","),
     "--permission-mode", "dontAsk",

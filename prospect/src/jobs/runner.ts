@@ -4,6 +4,7 @@ import { getSetting, track } from "../db/index.ts";
 import type { JobName } from "../bot/index.ts";
 import { collectLeads, collectTenders } from "./collect.ts";
 import { enrichLeads } from "./enrich.ts";
+import { triageLeads } from "./triage.ts";
 import { sendDigest } from "./digest.ts";
 import { checkInbox } from "./inbox.ts";
 
@@ -24,8 +25,11 @@ export function makeRunner(app: App) {
             const tenders = await collectTenders(app).catch((e: unknown) => ({ tendersError: String(e) }));
             return { ...leads, ...tenders };
           }
-          case "enrich":
-            return enrichLeads(app, { leadIds: args.leadIds });
+          case "enrich": {
+            // Le tri passe d'abord ; s'il échoue, l'analyse continue sur les prospects non triés
+            const triage = args.leadIds?.length ? {} : await triageLeads(app).catch((e: unknown) => ({ triageError: String(e) }));
+            return { ...triage, ...(await enrichLeads(app, { leadIds: args.leadIds })) };
+          }
           case "digest":
             return sendDigest(app);
           case "inbox":

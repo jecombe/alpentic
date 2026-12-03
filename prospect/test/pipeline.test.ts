@@ -6,6 +6,7 @@ import { toEstablishments, fetchCommune } from "../src/sources/sirene.ts";
 import { buildWhere } from "../src/sources/boamp.ts";
 import { collectLeads, collectTenders, insertEstablishments } from "../src/jobs/collect.ts";
 import { enrichLeads } from "../src/jobs/enrich.ts";
+import { triageLeads } from "../src/jobs/triage.ts";
 import { sendApprovedDraft, composeBody, OPTOUT_LINE } from "../src/mail/send.ts";
 import { sendDigest } from "../src/jobs/digest.ts";
 import { handleAlert, handleReply } from "../src/jobs/inbox.ts";
@@ -297,5 +298,54 @@ describe("boîte mail", () => {
     });
     assert.equal(await handleAlert(app, { uid: 9, from: "alertes@codeur.example", subject: "Nouveaux projets", text: "…" }), 1);
     assert.equal(rec.opportunities.length, 1);
+  });
+});
+
+describe("tri avant l'analyse", () => {
+  it("note par lots avec le modèle léger, écarte les sociétés sans intérêt", async () => {
+    await sql`UPDATE leads SET status = 'discarded' WHERE status = 'new'`;
+    const resto = await insertLead(sql, { name: "Le Bivouac", opened_on: "2026-11-20" });
+    const sci = await insertLead(sql, { name: "SCI Les Mélèzes", legal_name: "SCI LES MELEZES", naf: "68.32A", opened_on: "2026-11-21" });
+    const { app, rec } = makeApp(sql, {
+      answers: [{ items: [
+        { id: resto, score: 80, reason: "restaurant récent" },
+        { id: sci, score: 5, reason: "société civile immobilière" },
+        { id: 999999, score: 99, reason: "id inventé" },
+      ] }],
+    });
+    const stats = await triageLeads(app);
+    assert.deepEqual(stats, { triaged: 2, kept: 1, dropped: 1, triageFailed: 0 });
+    assert.equal(rec.aiCalls[0]!.model, "haiku");
+    assert.equal(rec.aiCalls[0]!.tools, undefined, "pas de recherche web au tri");
+    assert.match(rec.aiCalls[0]!.prompt, /SCI LES MELEZES/);
+    const [s1] = await sql`SELECT status, triage FROM leads WHERE id = ${resto}`;
+    const [s2] = await sql`SELECT status, audit FROM leads WHERE id = ${sci}`;
+    assert.deepEqual([s1!.status, s1!.triage], ["new", 80]);
+    assert.equal(s2!.status, "discarded");
+    assert.match(s2!.audit.discard_reason, /Écarté au tri : société civile/);
+    // Une seconde passe ne renote pas les mêmes sociétés
+    const again = await triageLeads(makeApp(sql).app);
+    assert.equal(again.triaged, 0);
+  });
+
+  it("l'analyse commence par les mieux notés au tri", async () => {
+    await sql`UPDATE leads SET status = 'discarded' WHERE status = 'new'`;
+    const low = await insertLead(sql, { name: "Moyen", opened_on: "2026-11-30" });
+    const high = await insertLead(sql, { name: "Excellent", opened_on: "2025-01-01" });
+    await sql`UPDATE leads SET triage = 50, triaged_at = now() WHERE id = ${low}`;
+    await sql`UPDATE leads SET triage = 95, triaged_at = now() WHERE id = ${high}`;
+    const { app, rec } = makeApp(sql, { answers: [research({ website: null })] });
+    await enrichLeads(app, { limit: 1 });
+    assert.match(rec.aiCalls[0]!.prompt, /Excellent/);
+  });
+
+  it("un lot en échec n'empêche pas les suivants et reste à trier", async () => {
+    await sql`UPDATE leads SET status = 'discarded' WHERE status = 'new'`;
+    const id = await insertLead(sql, { name: "En attente" });
+    const { app } = makeApp(sql, { answers: [new Error("délai dépassé")] });
+    const stats = await triageLeads(app);
+    assert.equal(stats.triageFailed, 1);
+    const [row] = await sql`SELECT triaged_at, status FROM leads WHERE id = ${id}`;
+    assert.deepEqual([row!.triaged_at, row!.status], [null, "new"]);
   });
 });

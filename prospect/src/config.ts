@@ -26,7 +26,11 @@ const schema = z.object({
   // Prospection
   COMMUNES: csv("73054,73285,73232,73176,73296,73304,73323,73197,73142,73006,73150,73181,73015,73227,73257,73071,73055,73206,73057"),
   NAF_CODES: csv("55.10Z,55.20Z,56.10A,56.10C,56.30Z,77.21Z,47.64Z,68.31Z,68.32A,79.90Z,93.29Z,43.22A,43.21A,96.02A"),
-  ENRICH_PER_RUN: z.coerce.number().int().default(12),
+  ENRICH_PER_RUN: z.coerce.number().int().default(30),
+  // Tri avant l'analyse : un modèle léger écarte les sociétés sans intérêt, sans recherche web
+  TRIAGE_MODEL: z.string().default("haiku"),
+  TRIAGE_PER_RUN: z.coerce.number().int().default(600),
+  TRIAGE_MIN_SCORE: z.coerce.number().int().default(35),
   MIN_SCORE_FOR_DIGEST: z.coerce.number().int().default(60),
 
   // Envoi : ton adresse pro, en SMTP

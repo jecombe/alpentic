@@ -10,6 +10,7 @@ export type Ai = <S extends z.ZodType>(req: {
   prompt: string;
   schema: S;
   tools?: string[];
+  model?: string;
 }) => Promise<{ data: z.infer<S>; usage: ClaudeUsage }>;
 
 export type Mailer = {
@@ -51,6 +52,9 @@ export type LeadRow = {
   email: string | null;
   phone: string | null;
   audit: { observations?: string[]; found?: boolean; discard_reason?: string | null };
+  triage: number | null;
+  triage_reason: string | null;
+  triaged_at: Date | null;
   pagespeed: number | null;
   research_error: string | null;
   researched_at: Date | null;

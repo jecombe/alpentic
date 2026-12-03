@@ -5,14 +5,15 @@ import { askClaude } from "./ai/claude.ts";
 import { smtpMailer } from "./mail/send.ts";
 import { createBot, type JobName } from "./bot/index.ts";
 import { makeRunner } from "./jobs/runner.ts";
+import { triageLeads } from "./jobs/triage.ts";
 
-// Lancer une tâche à la main : npm run job -- collect | enrich | digest | inbox | migrate
+// Lancer une tâche à la main : npm run job -- collect | enrich | digest | inbox | triage [n] | migrate
 // (dans le conteneur : docker compose exec prospect node src/cli.ts enrich)
 
 const name = process.argv[2];
 const jobs = ["collect", "enrich", "digest", "inbox"];
-if (!name || ![...jobs, "migrate"].includes(name)) {
-  console.error(`Usage : node src/cli.ts <${[...jobs, "migrate"].join("|")}> [ids de prospects pour enrich]`);
+if (!name || ![...jobs, "migrate", "triage"].includes(name)) {
+  console.error(`Usage : node src/cli.ts <${[...jobs, "triage", "migrate"].join("|")}> [ids de prospects pour enrich | nombre pour triage]`);
   process.exit(1);
 }
 
@@ -32,7 +33,10 @@ try {
     };
     app.notify = createBot(app, async () => ({})).notifier;
     const leadIds = process.argv.slice(3).map(Number).filter(Number.isInteger);
-    const stats = await makeRunner(app)(name as JobName, { leadIds });
+    const stats =
+      name === "triage"
+        ? await triageLeads(app, { limit: leadIds[0] })
+        : await makeRunner(app)(name as JobName, { leadIds });
     console.log(JSON.stringify(stats, null, 2));
   }
 } finally {
