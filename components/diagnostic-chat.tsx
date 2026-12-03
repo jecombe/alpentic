@@ -4,11 +4,74 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { Fragment, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { EMAIL } from "@/lib/content";
-import { emptyProfile, LIMITS, profileToText, questions, type Profile } from "@/lib/diagnostic";
+import { emptyProfile, LIMITS, profileToText, questionsFor, type Profile } from "@/lib/diagnostic";
+import type { Locale } from "@/lib/i18n";
 
 type Line = { id: string; role: "bot" | "user"; text: string };
 
-const KICKOFF = "Voici ma situation. Que me proposez-vous ?";
+const T = {
+  fr: {
+    kickoff: "Voici ma situation. Que me proposez-vous ?",
+    typing: "L'assistant écrit",
+    error: "Une erreur est survenue.",
+    mailSubject: "Demande de devis · diagnostic IA",
+    mailBody: (name: string, company: string, phone: string) => `Bonjour Jérémy,\n\nJe souhaite recevoir un devis gratuit.\n\nNom : ${name}\nEntreprise : ${company || "—"}\nTéléphone : ${phone || "—"}`,
+    quoteCta: "Recevoir mon devis gratuit ↗",
+    quoteNote: "Appel découverte offert · sans engagement",
+    quoteTitle: "Votre devis gratuit",
+    name: "Nom",
+    company: "Entreprise",
+    email: "E-mail",
+    phone: "Téléphone",
+    sending: "Envoi…",
+    send: "Envoyer ma demande",
+    attached: "Votre diagnostic est joint à la demande.",
+    header: "Assistant Alpentic, diagnostic",
+    restart: "Recommencer",
+    confirm: (n: number) => `Valider (${n}) →`,
+    analysing: "J'analyse votre situation…",
+    cut: "La connexion a coupé.",
+    retry: "Réessayer",
+    thanksMail: (n: string) => `Merci ${n} ! Votre messagerie s'est ouverte avec votre diagnostic : il ne reste qu'à envoyer. Jérémy vous répond sous 24h.`,
+    thanks: (n: string) => `Merci ${n} ! Jérémy a bien reçu votre diagnostic et vous recontacte sous 24h pour caler un appel découverte gratuit, puis vous envoie votre devis.`,
+    yourMessage: "Votre message",
+    pick: "Choisissez une réponse ci-dessus",
+    exhausted: "Pour aller plus loin, demandez votre devis",
+    followUp: "Une question sur la proposition ?",
+    submit: "Envoyer",
+  },
+  en: {
+    kickoff: "That's my situation. What would you suggest?",
+    typing: "The assistant is typing",
+    error: "Something went wrong.",
+    mailSubject: "Quote request · AI diagnostic",
+    mailBody: (name: string, company: string, phone: string) => `Hello Jérémy,\n\nI'd like a free quote.\n\nName: ${name}\nCompany: ${company || "—"}\nPhone: ${phone || "—"}`,
+    quoteCta: "Get my free quote ↗",
+    quoteNote: "Free discovery call · no commitment",
+    quoteTitle: "Your free quote",
+    name: "Name",
+    company: "Company",
+    email: "Email",
+    phone: "Phone",
+    sending: "Sending…",
+    send: "Send my request",
+    attached: "Your diagnostic is attached to the request.",
+    header: "Alpentic assistant, diagnostic",
+    restart: "Start over",
+    confirm: (n: number) => `Confirm (${n}) →`,
+    analysing: "Looking at your situation…",
+    cut: "The connection dropped.",
+    retry: "Try again",
+    thanksMail: (n: string) => `Thanks ${n}! Your email app opened with your diagnostic: just hit send. Jérémy replies within 24 hours.`,
+    thanks: (n: string) => `Thanks ${n}! Jérémy has your diagnostic and will get back to you within 24 hours to set up a free discovery call, then send your quote.`,
+    yourMessage: "Your message",
+    pick: "Pick an answer above",
+    exhausted: "To go further, request your quote",
+    followUp: "A question about the proposal?",
+    submit: "Send",
+  },
+};
+type Dict = (typeof T)["fr"];
 const reduceMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ── Texte qui s'écrit mot à mot, façon assistant ── */
@@ -34,9 +97,9 @@ function Typed({ text, onDone }: { text: string; onDone: () => void }) {
 
 const Caret = () => <span aria-hidden className="ml-0.5 inline-block h-[1em] w-[0.5em] translate-y-[0.15em] animate-pulse bg-ink" />;
 
-function Dots() {
+function Dots({ label }: { label: string }) {
   return (
-    <span aria-label="L'assistant écrit" className="inline-flex gap-1 py-2">
+    <span aria-label={label} className="inline-flex gap-1 py-2">
       {[0, 1, 2].map((i) => (
         <span key={i} className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted" style={{ animationDelay: `${i * 0.14}s` }} />
       ))}
@@ -110,7 +173,7 @@ function User({ children }: { children: React.ReactNode }) {
 }
 
 /* ── Formulaire de devis ── */
-function QuoteForm({ profile, transcript, onSent }: { profile: Profile; transcript: () => string; onSent: (name: string, viaMail: boolean) => void }) {
+function QuoteForm({ profile, transcript, onSent, t, locale }: { profile: Profile; transcript: () => string; onSent: (name: string, viaMail: boolean) => void; t: Dict; locale: Locale }) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<"idle" | "sending" | "error">("idle");
   const [error, setError] = useState("");
@@ -122,58 +185,58 @@ function QuoteForm({ profile, transcript, onSent }: { profile: Profile; transcri
     const res = await fetch("/api/devis", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...data, profile, transcript: transcript() }),
+      body: JSON.stringify({ ...data, profile, transcript: transcript(), lang: locale }),
     }).catch(() => null);
     const json = (await res?.json().catch(() => null)) as { ok?: boolean; error?: string; fallback?: boolean } | null;
     if (res?.ok && json?.ok) return onSent(data.name, false);
     if (!res || json?.fallback) {
       // Envoi serveur indisponible : on passe par la messagerie du visiteur
-      const body = `Bonjour Jérémy,\n\nJe souhaite recevoir un devis gratuit.\n\nNom : ${data.name}\nEntreprise : ${data.company || "—"}\nTéléphone : ${data.phone || "—"}\n\n${profileToText(profile)}`;
-      window.location.href = `mailto:${EMAIL}?subject=${encodeURIComponent("Demande de devis · diagnostic IA")}&body=${encodeURIComponent(body)}`;
+      const body = `${t.mailBody(data.name, data.company, data.phone)}\n\n${profileToText(profile)}`;
+      window.location.href = `mailto:${EMAIL}?subject=${encodeURIComponent(t.mailSubject)}&body=${encodeURIComponent(body)}`;
       return onSent(data.name, true);
     }
     setState("error");
-    setError(json?.error ?? "Une erreur est survenue.");
+    setError(json?.error ?? t.error);
   }
 
   if (!open)
     return (
       <div className="flex flex-wrap items-center gap-4 pl-10 sm:pl-11">
         <button type="button" onClick={() => setOpen(true)} className="rounded-full bg-signal px-5 py-3 text-[0.95rem] transition-transform duration-500 ease-[var(--ease-out)] hover:-translate-y-0.5">
-          Recevoir mon devis gratuit ↗
+          {t.quoteCta}
         </button>
-        <span className="t-label text-muted">Appel découverte offert · sans engagement</span>
+        <span className="t-label text-muted">{t.quoteNote}</span>
       </div>
     );
 
   const field = "w-full border-b border-rule bg-transparent py-2 outline-none transition-colors placeholder:text-muted/70 focus:border-ink";
   return (
     <form onSubmit={submit} className="ml-10 rounded-[6px] border border-rule p-5 sm:ml-11">
-      <p className="t-label text-muted">Votre devis gratuit</p>
+      <p className="t-label text-muted">{t.quoteTitle}</p>
       <div className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">
         <label className="block">
-          <span className="sr-only">Nom</span>
-          <input name="name" required autoComplete="name" placeholder="Nom *" className={field} />
+          <span className="sr-only">{t.name}</span>
+          <input name="name" required autoComplete="name" placeholder={`${t.name} *`} className={field} />
         </label>
         <label className="block">
-          <span className="sr-only">Entreprise</span>
-          <input name="company" autoComplete="organization" placeholder="Entreprise" className={field} />
+          <span className="sr-only">{t.company}</span>
+          <input name="company" autoComplete="organization" placeholder={t.company} className={field} />
         </label>
         <label className="block">
-          <span className="sr-only">E-mail</span>
-          <input name="email" type="email" required autoComplete="email" placeholder="E-mail *" className={field} />
+          <span className="sr-only">{t.email}</span>
+          <input name="email" type="email" required autoComplete="email" placeholder={`${t.email} *`} className={field} />
         </label>
         <label className="block">
-          <span className="sr-only">Téléphone</span>
-          <input name="phone" type="tel" autoComplete="tel" placeholder="Téléphone" className={field} />
+          <span className="sr-only">{t.phone}</span>
+          <input name="phone" type="tel" autoComplete="tel" placeholder={t.phone} className={field} />
         </label>
         <input name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
       </div>
       <div className="mt-5 flex flex-wrap items-center gap-4">
         <button disabled={state === "sending"} className="rounded-full bg-ink px-5 py-2.5 text-[0.95rem] text-chalk disabled:opacity-50">
-          {state === "sending" ? "Envoi…" : "Envoyer ma demande"}
+          {state === "sending" ? t.sending : t.send}
         </button>
-        <span className="text-sm text-muted">Votre diagnostic est joint à la demande.</span>
+        <span className="text-sm text-muted">{t.attached}</span>
       </div>
       {state === "error" && <p className="mt-3 text-sm text-signal">{error}</p>}
     </form>
@@ -181,7 +244,9 @@ function QuoteForm({ profile, transcript, onSent }: { profile: Profile; transcri
 }
 
 /* ── Le chat ── */
-export default function DiagnosticChat() {
+export default function DiagnosticChat({ locale }: { locale: Locale }) {
+  const t = T[locale];
+  const questions = questionsFor(locale);
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -218,7 +283,7 @@ export default function DiagnosticChat() {
         say("bot", questions[i].ask);
       }, 700);
     },
-    [say],
+    [say, questions],
   );
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -272,7 +337,7 @@ export default function DiagnosticChat() {
     const nextStep = step + 1;
     setStep(nextStep);
     if (nextStep < questions.length) ask(nextStep);
-    else sendMessage({ text: KICKOFF }, { body: { profile: next } });
+    else sendMessage({ text: t.kickoff }, { body: { profile: next, lang: locale } });
   }
 
   function submitText(e?: React.FormEvent) {
@@ -283,7 +348,7 @@ export default function DiagnosticChat() {
       if (q.multi) answer([...picked, text].join(", "), [...picked, text]);
       else answer(text);
     } else {
-      sendMessage({ text: text.slice(0, LIMITS.userText) }, { body: { profile } });
+      sendMessage({ text: text.slice(0, LIMITS.userText) }, { body: { profile, lang: locale } });
       setInput("");
     }
   }
@@ -303,7 +368,7 @@ export default function DiagnosticChat() {
   const transcript = () =>
     [...lines.map((l) => `${l.role === "bot" ? "Assistant" : "Client"} : ${l.text}`), ...aiMessages.map((m) => `${m.role === "assistant" ? "Assistant" : "Client"} : ${textOf(m)}`)].join("\n\n");
 
-  const placeholder = q ? (q.free ?? "Choisissez une réponse ci-dessus") : exhausted ? "Pour aller plus loin, demandez votre devis" : "Une question sur la proposition ?";
+  const placeholder = q ? (q.free ?? t.pick) : exhausted ? t.exhausted : t.followUp;
 
   return (
     <div ref={rootRef} className="flex h-[min(84svh,48rem)] flex-col overflow-hidden rounded-[6px] bg-chalk">
@@ -314,10 +379,10 @@ export default function DiagnosticChat() {
             <span className="absolute inset-0 animate-ping rounded-full bg-signal opacity-60" />
             <span className="relative h-2 w-2 rounded-full bg-signal" />
           </span>
-          Assistant Alpentic, diagnostic
+          {t.header}
         </p>
         <button type="button" onClick={restart} className="t-label text-muted transition-colors hover:text-ink">
-          Recommencer
+          {t.restart}
         </button>
       </div>
 
@@ -356,7 +421,7 @@ export default function DiagnosticChat() {
               )}
               {q.multi && picked.length > 0 && (
                 <button type="button" onClick={() => answer(picked.join(", "), picked)} className="rounded-full bg-ink px-4 py-1.5 text-[0.92rem] text-chalk">
-                  Valider ({picked.length}) →
+                  {t.confirm(picked.length)}
                 </button>
               )}
             </div>
@@ -377,10 +442,10 @@ export default function DiagnosticChat() {
             <Bot>
               {status === "submitted" && messages.length === 1 ? (
                 <span className="flex items-center gap-3 text-muted">
-                  <Dots /> J&apos;analyse votre situation…
+                  <Dots label={t.typing} /> {t.analysing}
                 </span>
               ) : (
-                <Dots />
+                <Dots label={t.typing} />
               )}
             </Bot>
           )}
@@ -388,21 +453,19 @@ export default function DiagnosticChat() {
           {error && (
             <Bot>
               <p className="text-muted">
-                La connexion a coupé.{" "}
-                <button type="button" onClick={() => regenerate({ body: { profile } })} className="link-u text-ink">
-                  Réessayer
+                {t.cut}{" "}
+                <button type="button" onClick={() => regenerate({ body: { profile, lang: locale } })} className="link-u text-ink">
+                  {t.retry}
                 </button>
               </p>
             </Bot>
           )}
 
-          {aiDone && !sent && <QuoteForm profile={profile} transcript={transcript} onSent={(name, viaMail) => setSent({ name, viaMail })} />}
+          {aiDone && !sent && <QuoteForm t={t} locale={locale} profile={profile} transcript={transcript} onSent={(name, viaMail) => setSent({ name, viaMail })} />}
 
           {sent && (
             <Bot>
-              {sent.viaMail
-                ? `Merci ${sent.name} ! Votre messagerie s'est ouverte avec votre diagnostic : il ne reste qu'à envoyer. Jérémy vous répond sous 24h.`
-                : `Merci ${sent.name} ! Jérémy a bien reçu votre diagnostic et vous recontacte sous 24h pour caler un appel découverte gratuit, puis vous envoie votre devis.`}
+              {sent.viaMail ? t.thanksMail(sent.name) : t.thanks(sent.name)}
             </Bot>
           )}
         </div>
@@ -411,7 +474,7 @@ export default function DiagnosticChat() {
       {/* Saisie */}
       <form onSubmit={submitText} className="flex items-end gap-3 border-t border-rule px-4 py-3 sm:px-5">
         <label htmlFor="diag-input" className="sr-only">
-          Votre message
+          {t.yourMessage}
         </label>
         <textarea
           id="diag-input"
@@ -429,7 +492,7 @@ export default function DiagnosticChat() {
         />
         <button
           type="submit"
-          aria-label="Envoyer"
+          aria-label={t.submit}
           disabled={!canType || !input.trim()}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink text-chalk transition-opacity disabled:opacity-25"
         >

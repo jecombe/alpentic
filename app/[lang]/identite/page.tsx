@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { Logo, LogoMark, Wordmark } from "@/components/logo";
@@ -37,7 +38,9 @@ const colors = [
   { n: "Glacier", v: BRAND.glacier, cls: "bg-glacier" },
 ];
 
-export default function Identite() {
+// Page interne, en français seulement
+export default async function Identite({ params }: { params: Promise<{ lang: string }> }) {
+  if ((await params).lang !== "fr") notFound();
   return (
     <main className="px-[var(--gutter)] pb-[var(--section)] pt-36 sm:pt-44">
       <p className="t-label text-muted">(—) Identité</p>

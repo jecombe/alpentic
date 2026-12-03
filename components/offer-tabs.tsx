@@ -7,7 +7,17 @@ type Tab = "ia" | "web";
 
 // Bascule entre les offres IA et Web : un seul panneau affiché à la fois.
 // Les deux restent montés (animations GSAP déjà câblées) ; l'inactif est simplement masqué.
-export default function OfferTabs({ ia, web, counts }: { ia: React.ReactNode; web: React.ReactNode; counts: Record<Tab, number> }) {
+export default function OfferTabs({
+  ia,
+  web,
+  counts,
+  labels = { ia: "Intégration IA", web: "Sites web", aria: "Type d'offres" },
+}: {
+  ia: React.ReactNode;
+  web: React.ReactNode;
+  counts: Record<Tab, number>;
+  labels?: { ia: string; web: string; aria: string };
+}) {
   const [tab, setTab] = useState<Tab>("ia");
   const tabsRef = useRef<HTMLDivElement>(null);
 
@@ -28,8 +38,8 @@ export default function OfferTabs({ ia, web, counts }: { ia: React.ReactNode; we
   }, [tab]);
 
   const tabs: { id: Tab; label: string }[] = [
-    { id: "ia", label: "Intégration IA" },
-    { id: "web", label: "Sites web" },
+    { id: "ia", label: labels.ia },
+    { id: "web", label: labels.web },
   ];
 
   const onKey = (e: React.KeyboardEvent) => {
@@ -41,7 +51,7 @@ export default function OfferTabs({ ia, web, counts }: { ia: React.ReactNode; we
 
   return (
     <>
-      <div ref={tabsRef} role="tablist" aria-label="Type d'offres" onKeyDown={onKey} className="mt-10 inline-flex rounded-full border border-rule p-1">
+      <div ref={tabsRef} role="tablist" aria-label={labels.aria} onKeyDown={onKey} className="mt-10 inline-flex rounded-full border border-rule p-1">
         {tabs.map((t) => {
           const active = tab === t.id;
           return (

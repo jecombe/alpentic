@@ -62,6 +62,50 @@ export const questions: Question[] = [
   },
 ];
 
+const questionsEn: Question[] = [
+  {
+    key: "secteur",
+    ask: "Hello, I'm Alpentic's assistant. In two minutes, we'll look at where a website or AI could save you time. To start: what kind of business do you run?",
+    choices: ["Accommodation & concierge", "Restaurant & bar", "Shop & rental", "Trades & construction", "Real estate", "Health & services"],
+    free: "Or describe your business…",
+  },
+  {
+    key: "tensions",
+    ask: "Thanks. Where does it hurt the most right now? Pick everything that applies.",
+    choices: [
+      "Too many repetitive messages and calls",
+      "Bookings and scheduling",
+      "Quotes, invoices and reminders",
+      "Google reviews and reputation",
+      "No website, or an outdated one",
+      "Foreign customers, translations",
+    ],
+    multi: true,
+    free: "Something else? Type it here…",
+  },
+  {
+    key: "taille",
+    ask: "How many people are on the team, seasonal staff included?",
+    choices: ["Just me", "2 to 5", "6 to 20", "More than 20"],
+  },
+  {
+    key: "outils",
+    ask: "Which software do you already use every day? (bookings, till, quotes, calendar, messaging…)",
+    choices: [],
+    free: "E.g. Lodgify, Zenchef, Obat, Google Calendar…",
+    skip: "None / not sure",
+  },
+  {
+    key: "precision",
+    ask: "Last question: in one sentence, what takes up most of your time in a typical week?",
+    choices: [],
+    free: "E.g. I answer the same guest questions every evening…",
+    skip: "Skip",
+  },
+];
+
+export const questionsFor = (locale: "fr" | "en") => (locale === "en" ? questionsEn : questions);
+
 export const emptyProfile: Profile = { secteur: "", tensions: [], taille: "", outils: "", precision: "" };
 
 export const LIMITS = { field: 300, messages: 14, userText: 800 };

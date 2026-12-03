@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { nightLog } from "@/lib/night";
+import { nightLog, nightLogEn } from "@/lib/night";
+import type { Locale } from "@/lib/i18n";
 
 // Journal qui défile : une ligne arrive toutes les 3 s, les plus anciennes s'éteignent.
 const VISIBLE = 4;
 
-export default function AgentLog({ className = "" }: { className?: string }) {
+export default function AgentLog({ className = "", locale }: { className?: string; locale: Locale }) {
+  const log = locale === "en" ? nightLogEn : nightLog;
   const [head, setHead] = useState(VISIBLE - 1);
 
   useEffect(() => {
@@ -17,7 +19,7 @@ export default function AgentLog({ className = "" }: { className?: string }) {
 
   const rows = Array.from({ length: VISIBLE }, (_, k) => {
     const n = head - (VISIBLE - 1 - k);
-    return { n, entry: nightLog[((n % nightLog.length) + nightLog.length) % nightLog.length] };
+    return { n, entry: log[((n % log.length) + log.length) % log.length] };
   });
 
   return (
@@ -27,9 +29,9 @@ export default function AgentLog({ className = "" }: { className?: string }) {
           <span className="absolute inset-0 animate-ping rounded-full bg-signal opacity-70 motion-reduce:hidden" />
           <span className="relative h-2 w-2 rounded-full bg-signal" />
         </span>
-        Cette nuit, dans la vallée (simulation)
+        {locale === "en" ? "Tonight in the valley (simulation)" : "Cette nuit, dans la vallée (simulation)"}
       </p>
-      <ol className="mt-4 space-y-3" aria-label="Exemples d'actions d'agents pendant une nuit">
+      <ol className="mt-4 space-y-3" aria-label={locale === "en" ? "Examples of what agents do during one night" : "Exemples d'actions d'agents pendant une nuit"}>
         {rows.map(({ n, entry }, k) => (
           <li
             key={n}

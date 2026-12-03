@@ -1,6 +1,14 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { localeOf, stripLocale } from "@/lib/i18n";
+
+const namesEn: Record<string, string> = {
+  "/": "Alpentic",
+  "/web-ia": "Web & AI",
+  "/diagnostic": "Diagnostic",
+  "/projets": "Work",
+};
 
 const names: Record<string, string> = {
   "/": "Alpentic",
@@ -14,12 +22,14 @@ const names: Record<string, string> = {
 // Rejoué à chaque changement de page : un rideau encre se lève avec le nom de la page
 export default function Template({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const path = stripLocale(pathname);
+  const label = (localeOf(pathname) === "en" ? namesEn[path] : undefined) ?? names[path] ?? "Alpentic";
   return (
     <>
       <div aria-hidden className="curtain flex items-center justify-center">
         <p className="curtain-label flex items-center gap-4 font-serif text-[clamp(2.5rem,6vw,5rem)] font-light tracking-[-0.03em]">
           <span className="h-3 w-3 rounded-full bg-signal" />
-          {names[pathname] ?? "Alpentic"}
+          {label}
         </p>
       </div>
       {children}

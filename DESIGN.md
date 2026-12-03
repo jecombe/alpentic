@@ -97,3 +97,11 @@ L'ambre sert de **remplissage** ou de texte sur fond nuit, jamais de texte sur f
   téléphone (chapitres allongés à 165lvh pour laisser chaque forme seule à l'écran).
 - Rendu coupé hors écran et onglet caché ; mouvement réduit = image fixe ; sans WebGL, le ciel CSS suffit.
 - `PortraitScene` reste sur la section « Qui est derrière ».
+
+## Langues
+
+- Français sur les adresses sans préfixe (`/web-ia`), anglais sous `/en` (`/en/web-ia`). Les pages vivent dans `app/[lang]/` ; `proxy.ts` réécrit les adresses françaises vers `/fr/…` en interne et renvoie `/fr/…` vers l'adresse sans préfixe.
+- Premier passage sur l'accueil : un navigateur qui n'est pas en français part sur `/en`, sauf si le cookie `NEXT_LOCALE` (posé par le sélecteur FR / EN) dit le contraire.
+- Chaque page porte ses textes dans deux objets `fr` et `en` ; `en` est typé `typeof fr`, donc une traduction manquante casse la compilation. Contenu partagé : `contentFor(locale)` dans `lib/content.ts`.
+- Le chat de diagnostic envoie la langue à l'API : l'IA répond en anglais britannique sur `/en`.
+- Pages internes (`/design-system`, `/identite`) : français seulement.

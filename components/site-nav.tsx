@@ -7,13 +7,64 @@ import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import LocalTime from "@/components/local-time";
 import { EMAIL } from "@/lib/content";
+import { LOCALE_COOKIE, lp, stripLocale, type Locale } from "@/lib/i18n";
 
-const links = [
-  { href: "/", label: "Accueil" },
-  { href: "/web-ia", label: "Web & IA" },
-  { href: "/diagnostic", label: "Diagnostic IA" },
-  { href: "/projets", label: "Projets" },
-];
+const T = {
+  fr: {
+    links: [
+      { href: "/", label: "Accueil" },
+      { href: "/web-ia", label: "Web & IA" },
+      { href: "/diagnostic", label: "Diagnostic IA" },
+      { href: "/projets", label: "Projets" },
+    ],
+    contact: "Contact",
+    main: "Navigation principale",
+    open: "Ouvrir le menu",
+    close: "Fermer le menu",
+    nav: "Navigation",
+    write: "Écrire",
+    based: "Basé à",
+    switchTo: "English",
+    switchLabel: "Read this page in English",
+  },
+  en: {
+    links: [
+      { href: "/", label: "Home" },
+      { href: "/web-ia", label: "Web & AI" },
+      { href: "/diagnostic", label: "AI diagnostic" },
+      { href: "/projets", label: "Work" },
+    ],
+    contact: "Contact",
+    main: "Main navigation",
+    open: "Open menu",
+    close: "Close menu",
+    nav: "Navigation",
+    write: "Email",
+    based: "Based in",
+    switchTo: "Français",
+    switchLabel: "Lire cette page en français",
+  },
+};
+
+// Lien vers la même page dans l'autre langue ; le choix est mémorisé pour les visites suivantes
+function LangSwitch({ locale, path, className = "", tabIndex }: { locale: Locale; path: string; className?: string; tabIndex?: number }) {
+  const other: Locale = locale === "fr" ? "en" : "fr";
+  return (
+    <Link
+      href={lp(other, path)}
+      hrefLang={other}
+      lang={other}
+      tabIndex={tabIndex}
+      aria-label={T[locale].switchLabel}
+      onClick={() => (document.cookie = `${LOCALE_COOKIE}=${other}; path=/; max-age=31536000; samesite=lax`)}
+      className={className}
+    >
+      <span aria-hidden className={locale === "fr" ? "opacity-100" : "opacity-50"}>FR</span>
+      <span aria-hidden className="opacity-50"> / </span>
+      <span aria-hidden className={locale === "en" ? "opacity-100" : "opacity-50"}>EN</span>
+    </Link>
+  );
+}
 
 // Texte qui roule vers le haut au survol du parent (.group)
 function Roll({ children }: { children: string }) {
@@ -29,8 +80,10 @@ function Roll({ children }: { children: string }) {
 const CURVE_OPEN = "M100 0 L100 1000 L100 1000 Q100 500 100 0 Z";
 const CURVE_BENT = "M100 0 L100 1000 L100 1000 Q0 500 100 0 Z";
 
-export default function SiteNav() {
+export default function SiteNav({ locale }: { locale: Locale }) {
+  const t = T[locale];
   const pathname = usePathname();
+  const path = stripLocale(pathname);
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -101,7 +154,7 @@ export default function SiteNav() {
     <>
       {/* Barre du haut : défile avec la page */}
       <header className="absolute inset-x-0 top-0 z-30 flex items-center justify-between px-[var(--gutter)] py-6 text-[0.95rem] text-white mix-blend-difference">
-        <Link href="/" className="group flex items-center gap-2">
+        <Link href={lp(locale, "/")} className="group flex items-center gap-2">
           {/* Symbole en version mono : sous mix-blend-difference, l'ambre virerait au bleu */}
           <LogoMark mono className="h-[1.35em] w-auto transition-transform duration-700 ease-[var(--ease-out)] group-hover:-translate-y-0.5" />
           {/* Les deux libellés partagent la même case : la largeur suit le plus long, rien n'est coupé */}
@@ -113,13 +166,13 @@ export default function SiteNav() {
           </span>
         </Link>
 
-        <nav aria-label="Navigation principale" className="hidden md:block">
-          <ul className="flex gap-7">
-            {links.slice(1).map((l) => {
-              const active = pathname === l.href;
+        <nav aria-label={t.main} className="hidden md:block">
+          <ul className="flex items-center gap-7">
+            {t.links.slice(1).map((l) => {
+              const active = path === l.href;
               return (
                 <li key={l.href}>
-                  <Link href={l.href} aria-current={active ? "page" : undefined} className="group relative flex flex-col items-center">
+                  <Link href={lp(locale, l.href)} aria-current={active ? "page" : undefined} className="group relative flex flex-col items-center">
                     <Roll>{l.label}</Roll>
                     <span className={`absolute -bottom-2.5 h-1.5 w-1.5 rounded-full bg-current transition-transform duration-300 ${active ? "scale-100" : "scale-0 group-hover:scale-100"}`} />
                   </Link>
@@ -128,9 +181,12 @@ export default function SiteNav() {
             })}
             <li>
               <a href="#contact" className="group relative flex flex-col items-center">
-                <Roll>Contact</Roll>
+                <Roll>{t.contact}</Roll>
                 <span className="absolute -bottom-2.5 h-1.5 w-1.5 scale-0 rounded-full bg-current transition-transform duration-300 group-hover:scale-100" />
               </a>
+            </li>
+            <li>
+              <LangSwitch locale={locale} path={path} className="tabular-nums transition-opacity hover:opacity-80" />
             </li>
           </ul>
         </nav>
@@ -143,7 +199,7 @@ export default function SiteNav() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls="menu-panel"
-        aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
+        aria-label={open ? t.close : t.open}
         className={`fixed right-[var(--gutter)] top-4 z-[56] flex h-14 w-14 items-center justify-center rounded-full ring-1 ring-chalk/15 transition-[scale,background-color] duration-500 ease-[var(--ease-out)] sm:h-[4.5rem] sm:w-[4.5rem] ${
           open ? "bg-signal" : "bg-ink"
         } ${showButton ? "scale-100" : "scale-100 md:scale-0"}`}
@@ -177,15 +233,15 @@ export default function SiteNav() {
         <div className="flex h-full flex-col justify-between overflow-y-auto px-8 pb-8 pt-28 sm:px-14">
           <div>
             <p data-menu-item className="t-label border-b border-chalk/20 pb-4 text-chalk/50">
-              Navigation
+              {t.nav}
             </p>
             <ul className="mt-8 space-y-1">
-              {links.map((l) => {
-                const active = pathname === l.href;
+              {t.links.map((l) => {
+                const active = path === l.href;
                 return (
                   <li key={l.href} data-menu-item>
                     <Link
-                      href={l.href}
+                      href={lp(locale, l.href)}
                       onClick={() => setOpen(false)}
                       tabIndex={open ? 0 : -1}
                       className="group flex items-center gap-5 py-1 font-serif text-[clamp(2.4rem,5.4vw,3.8rem)] leading-[1.08] tracking-[-0.03em]"
@@ -197,17 +253,20 @@ export default function SiteNav() {
                 );
               })}
             </ul>
+            <p data-menu-item className="mt-8">
+              <LangSwitch locale={locale} path={path} tabIndex={open ? 0 : -1} className="t-label inline-flex rounded-full border border-chalk/25 px-4 py-2 transition-colors hover:border-chalk" />
+            </p>
           </div>
 
-          <div data-menu-item className="grid grid-cols-2 gap-6 border-t border-chalk/20 pt-4 text-[0.95rem]">
+          <div data-menu-item className="grid gap-6 border-t border-chalk/20 pt-4 text-[0.95rem] min-[420px]:grid-cols-2">
             <div>
-              <p className="t-label text-chalk/50">Écrire</p>
+              <p className="t-label text-chalk/50">{t.write}</p>
               <a href={`mailto:${EMAIL}`} tabIndex={open ? 0 : -1} className="link-u mt-2 inline-block break-all">
                 {EMAIL}
               </a>
             </div>
             <div>
-              <p className="t-label text-chalk/50">Basé à</p>
+              <p className="t-label text-chalk/50">{t.based}</p>
               <p className="mt-2">
                 Bourg-Saint-Maurice
                 <br />

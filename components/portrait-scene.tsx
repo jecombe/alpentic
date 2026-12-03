@@ -53,7 +53,13 @@ const fragment = /* glsl */ `
   }
 `;
 
-export default function PortraitScene({ src = "/portrait-data.png" }: { src?: string }) {
+export default function PortraitScene({
+  src = "/portrait-data.png",
+  label = "Portrait du fondateur en relief 3D, imprimé couche par couche",
+}: {
+  src?: string;
+  label?: string;
+}) {
   const mountRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLSpanElement>(null);
 
@@ -169,7 +175,7 @@ export default function PortraitScene({ src = "/portrait-data.png" }: { src?: st
 
   return (
     <figure className="relative h-full w-full">
-      <div ref={mountRef} role="img" aria-label="Portrait du fondateur en relief 3D, imprimé couche par couche" className="h-full w-full" />
+      <div ref={mountRef} role="img" aria-label={label} className="h-full w-full" />
       <figcaption aria-hidden className="t-label pointer-events-none absolute bottom-2 left-0 tabular-nums text-muted">
         Couche <span ref={layerRef} className="text-ink">000</span> / {LAYERS}
       </figcaption>

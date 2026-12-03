@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Effects from "@/components/effects";
 import { Accordion, ArrowLink, Label, Lines, PriceList, RoundButton, SectionHead, Statement } from "@/components/ui";
@@ -27,7 +28,9 @@ const type = [
   { cls: "t-label", name: "Label", sample: "(01) Approche · Tarifs HT" },
 ];
 
-export default function DesignSystem() {
+// Page interne, en français seulement
+export default async function DesignSystem({ params }: { params: Promise<{ lang: string }> }) {
+  if ((await params).lang !== "fr") notFound();
   return (
     <main className="overflow-x-clip px-[var(--gutter)] pb-[var(--section)] pt-36">
       <Label>(DS) Alpentic, v2</Label>

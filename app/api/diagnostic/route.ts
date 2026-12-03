@@ -15,7 +15,15 @@ EXEMPLES DÉJÀ PROPOSÉS
 ${cases.map((c) => `- ${c.who} (${c.size}) : avant, ${c.before} Solution : ${c.fix} Objectif : ${c.goal}`).join("\n")}
 `;
 
-function instructions(profile: string) {
+// Consigne de langue : la proposition suit la langue du site où le visiteur se trouve
+const LANGUAGE = {
+  fr: "",
+  en: `
+
+LANGUE : le visiteur est sur la version anglaise du site. Rédige TOUTES tes réponses en anglais britannique naturel (pas de vouvoiement à traduire : ton direct et chaleureux). Les titres deviennent "## What I suggest", "## What changes", "## Indicative budget". Écris les prix à l'anglaise (€490, €29/month). Le bouton s'appelle "Get my free quote".`,
+};
+
+function instructions(profile: string, lang: "fr" | "en") {
   return `Tu es l'assistant diagnostic d'Alpentic, le studio web et IA de Jérémy, développeur basé à Bourg-Saint-Maurice (Savoie). Alpentic crée des sites web, intègre l'IA dans les logiciels que les entreprises utilisent déjà et automatise les tâches répétitives. Alpentic démarre : les prix sont volontairement accessibles. Pas de formation d'équipe pour le moment, ne la propose pas. Jérémy se déplace partout en Savoie.
 
 Le prospect vient de répondre à un questionnaire :
@@ -33,18 +41,22 @@ Structure exacte, en Markdown simple :
 5. Une dernière phrase qui l'invite à demander son devis gratuit avec le bouton juste en dessous (Jérémy répond sous 24h).
 Maximum 230 mots.
 
-ENSUITE : réponds aux questions de suivi en 120 mots maximum, toujours en lien avec son activité. Si on te demande autre chose que les services d'Alpentic, ramène poliment la conversation au projet. Ne promets jamais de délai ou de prix ferme : le devis final vient de Jérémy. N'invente pas de références clients. Ne demande pas de coordonnées dans le texte : un formulaire s'en charge.`;
+ENSUITE : réponds aux questions de suivi en 120 mots maximum, toujours en lien avec son activité. Si on te demande autre chose que les services d'Alpentic, ramène poliment la conversation au projet. Ne promets jamais de délai ou de prix ferme : le devis final vient de Jérémy. N'invente pas de références clients. Ne demande pas de coordonnées dans le texte : un formulaire s'en charge.${LANGUAGE[lang]}`;
 }
 
 export async function POST(req: Request) {
-  const body = (await req.json().catch(() => null)) as { messages?: UIMessage[]; profile?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { messages?: UIMessage[]; profile?: unknown; lang?: unknown } | null;
+  const lang = body?.lang === "en" ? "en" : "fr";
   const profile = cleanProfile(body?.profile);
   const messages = body?.messages;
   if (!profile || !Array.isArray(messages) || messages.length === 0) {
-    return Response.json({ error: "Requête invalide." }, { status: 400 });
+    return Response.json({ error: lang === "en" ? "Invalid request." : "Requête invalide." }, { status: 400 });
   }
   if (messages.length > LIMITS.messages) {
-    return Response.json({ error: "La conversation est terminée : demandez votre devis pour continuer avec Jérémy." }, { status: 429 });
+    return Response.json(
+      { error: lang === "en" ? "This conversation has ended: request your quote to continue with Jérémy." : "La conversation est terminée : demandez votre devis pour continuer avec Jérémy." },
+      { status: 429 },
+    );
   }
 
   // Seuls les textes de l'utilisateur et de l'assistant passent, tronqués
@@ -59,7 +71,7 @@ export async function POST(req: Request) {
 
   const result = streamText({
     model: "anthropic/claude-sonnet-5.5",
-    instructions: instructions(profileToText(profile)),
+    instructions: instructions(profileToText(profile), lang),
     messages: await convertToModelMessages(safe),
     maxOutputTokens: 900,
   });

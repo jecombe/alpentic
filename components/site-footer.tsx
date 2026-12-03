@@ -3,35 +3,60 @@ import LocalTime from "@/components/local-time";
 import { Wordmark } from "@/components/logo";
 import { Lines, RoundButton } from "@/components/ui";
 import { EMAIL } from "@/lib/content";
+import { lp, type Locale } from "@/lib/i18n";
 
-const columns = [
-  { q: "Un site, un projet IA ?", label: "Écrivez-moi", href: `mailto:${EMAIL}?subject=Nouveau%20projet`, value: EMAIL },
-  { q: "Pas sûr de ce qu'il vous faut ?", label: "Faites le diagnostic IA", href: "/diagnostic", value: "Appel découverte offert" },
-  { q: "Passer à l'atelier ?", label: "Sur rendez-vous", href: `mailto:${EMAIL}?subject=Rendez-vous`, value: "Bourg-Saint-Maurice" },
-];
+const T = {
+  fr: {
+    title: ["Un site à refaire,", "une tâche à automatiser ?", "Écrivez-moi."],
+    button: ["Écrire", "un message"],
+    subject: "Nouveau%20projet",
+    columns: [
+      { q: "Un site, un projet IA ?", label: "Écrivez-moi", mail: "Nouveau%20projet", value: EMAIL },
+      { q: "Pas sûr de ce qu'il vous faut ?", label: "Faites le diagnostic IA", page: "/diagnostic", value: "Appel découverte offert" },
+      { q: "Passer à l'atelier ?", label: "Sur rendez-vous", mail: "Rendez-vous", value: "Bourg-Saint-Maurice" },
+    ],
+    footer: "Pied de page",
+    links: [["/", "Accueil"], ["/web-ia", "Web & IA"], ["/diagnostic", "Diagnostic IA"], ["/projets", "Projets"]],
+    time: "Heure locale",
+  },
+  en: {
+    title: ["A website to rebuild,", "a task to automate?", "Get in touch."],
+    button: ["Send", "a message"],
+    subject: "New%20project",
+    columns: [
+      { q: "A website, an AI project?", label: "Email me", mail: "New%20project", value: EMAIL },
+      { q: "Not sure what you need?", label: "Take the AI diagnostic", page: "/diagnostic", value: "Free discovery call" },
+      { q: "Drop by the studio?", label: "By appointment", mail: "Meeting", value: "Bourg-Saint-Maurice" },
+    ],
+    footer: "Footer",
+    links: [["/", "Home"], ["/web-ia", "Web & AI"], ["/diagnostic", "AI diagnostic"], ["/projets", "Work"]],
+    time: "Local time",
+  },
+};
 
-export default function SiteFooter() {
+export default function SiteFooter({ locale }: { locale: Locale }) {
+  const t = T[locale];
   return (
     <footer id="contact" className="bg-ink px-[var(--gutter)] pb-6 pt-[var(--section)] text-chalk">
       <div className="grid grid-cols-12 items-end gap-x-[var(--gutter)] gap-y-12">
         <h2 className="t-h1 col-span-12 md:col-span-9">
-          <Lines lines={["Un site à refaire,", "une tâche à automatiser ?", <em key="e">Écrivez-moi.</em>]} />
+          <Lines lines={[t.title[0], t.title[1], <em key="e">{t.title[2]}</em>]} />
         </h2>
         <div className="col-span-12 flex md:col-span-3 md:justify-end">
-          <RoundButton href={`mailto:${EMAIL}?subject=Nouveau%20projet`} tone="signal" size="lg">
-            Écrire
+          <RoundButton href={`mailto:${EMAIL}?subject=${t.subject}`} tone="signal" size="lg">
+            {t.button[0]}
             <br />
-            un message
+            {t.button[1]}
           </RoundButton>
         </div>
       </div>
 
       <div className="mt-[calc(var(--section)*0.7)] grid grid-cols-12 gap-x-[var(--gutter)] gap-y-10">
-        {columns.map((c) => (
+        {t.columns.map((c) => (
           <div key={c.q} className="col-span-12 border-t border-chalk/20 pt-4 sm:col-span-4">
             <p className="t-label text-chalk/50">{c.q}</p>
             <p className="mt-6 text-sm text-chalk/60">{c.label}</p>
-            <a href={c.href} className="link-u mt-1 inline-block text-lg">
+            <a href={c.page ? lp(locale, c.page) : `mailto:${EMAIL}?subject=${c.mail}`} className="link-u mt-1 inline-block text-lg">
               {c.value}
             </a>
           </div>
@@ -45,14 +70,15 @@ export default function SiteFooter() {
 
       <div className="t-label mt-8 flex flex-wrap justify-between gap-4 border-t border-chalk/20 pt-4 text-chalk/50">
         <p>© 2026 Alpentic</p>
-        <nav aria-label="Pied de page" className="flex flex-wrap gap-5">
-          <Link href="/" className="hover:text-chalk">Accueil</Link>
-          <Link href="/web-ia" className="hover:text-chalk">Web & IA</Link>
-          <Link href="/diagnostic" className="hover:text-chalk">Diagnostic IA</Link>
-          <Link href="/projets" className="hover:text-chalk">Projets</Link>
+        <nav aria-label={t.footer} className="flex flex-wrap gap-5">
+          {t.links.map(([href, label]) => (
+            <Link key={href} href={lp(locale, href!)} className="hover:text-chalk">
+              {label}
+            </Link>
+          ))}
         </nav>
         <p>
-          Heure locale <LocalTime />
+          {t.time} <LocalTime />
         </p>
       </div>
     </footer>

@@ -14,5 +14,16 @@ export const nightLog: LogEntry[] = [
   { time: "06:30", who: "Restaurant, Bourg", did: "Carte du jour traduite en anglais, italien et néerlandais." },
 ];
 
+export const nightLogEn: LogEntry[] = [
+  { time: "22:47", who: "Concierge, Les Arcs", did: "Wifi code and check-in time sent to the Wilson family." },
+  { time: "23:12", who: "Ski rental shop", did: "4 pairs booked online, added to Saturday's schedule." },
+  { time: "23:58", who: "Restaurant, Bourg", did: "Draft reply to a Google review, ready to approve on Monday." },
+  { time: "00:31", who: "Concierge, Les Arcs", did: "Funicular times sent to a guest arriving tomorrow." },
+  { time: "01:15", who: "Plumber, Moûtiers", did: "Quote #218 chased: no reply for 7 days." },
+  { time: "02:40", who: "Estate agency", did: "Viewing request sorted: serious buyer, budget stated." },
+  { time: "05:55", who: "Ski rental shop", did: "SMS reminder sent to 12 customers for the 8am pick-up." },
+  { time: "06:30", who: "Restaurant, Bourg", did: "Today's menu translated into English, Italian and Dutch." },
+];
+
 // Heure de chaque cas dans la frise, dans l'ordre de lib/content.ts → cases
 export const caseHours = ["22:47", "23:12", "23:58", "01:15", "02:40"];

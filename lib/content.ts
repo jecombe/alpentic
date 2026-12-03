@@ -125,3 +125,130 @@ export const steps = [
   { t: "Un prix fixe", d: "Un devis clair avec le délai et ce qui est inclus." },
   { t: "C'est en ligne", d: "Livraison, prise en main, suivi. Tout vous appartient." },
 ];
+
+// ── English ──────────────────────────────────────────────────────────────────
+// Même structure que la version française : TypeScript vérifie qu'il ne manque rien.
+
+const webOffersEn: Offer[] = [
+  {
+    name: "Launch page",
+    price: "€490",
+    pitch: "To launch a business, a season or an event.",
+    includes: ["One custom page", "Contact form", "Mobile-ready", "Live within a week"],
+  },
+  {
+    name: "Business website",
+    price: "€990",
+    pitch: "A complete website for a local business, easy to update yourself.",
+    includes: ["Up to 5 pages", "Local SEO and Google Business profile", "French version as an option", "Training so you can edit it yourself"],
+    tag: "Most requested",
+  },
+  {
+    name: "Custom build",
+    price: "€2,500+",
+    pitch: "When the website has to work: bookings, sales, management.",
+    includes: ["Online booking or payment", "Online shop", "Customer area", "Connected to your tools"],
+  },
+  {
+    name: "Care plan",
+    price: "€29/month",
+    pitch: "I look after everything, you never think about it.",
+    includes: ["Fast hosting", "Backups and updates", "Small edits included", "No commitment"],
+  },
+];
+
+const iaPillarsEn: typeof iaPillars = [
+  { t: "I make your tools work", d: "Lodgify, Zenchef, Obat… Most of your software already includes AI. I switch it on, set it up and test it with you." },
+  { t: "I connect the rest", d: "Your tools don't talk to each other. I link them so information flows on its own, from the enquiry form to the invoice." },
+  { t: "I come to you in Savoie", d: "Based in Bourg-Saint-Maurice, I come over to set things up and fix them. Someone who knows your season, not a support ticket." },
+];
+
+const iaOffersEn: Offer[] = [
+  {
+    name: "Discovery call",
+    price: "Free",
+    pitch: "We look at your needs together, then I send you a costed quote.",
+    includes: ["30 to 45 minutes, video or phone", "A tour of your tools and your days", "The ideas that save the most time", "A clear quote within 48 hours, no commitment"],
+    tag: "Start here",
+  },
+  {
+    name: "Setup",
+    price: "€290+",
+    pitch: "I switch on the AI in the software you already pay for.",
+    includes: ["Your current tools configured", "Your local info in English and French", "Tested with you", "Hands-on training"],
+  },
+  {
+    name: "Automation",
+    price: "€490+",
+    pitch: "Your tools pass information to each other. Priced per workflow.",
+    includes: ["Form → quote → follow-up", "Schedule, reviews, invoices", "Make, n8n or Zapier", "Clear documentation"],
+  },
+  {
+    name: "Assistant on your website",
+    price: "€790+",
+    pitch: "It answers your customers day and night, from your own documents.",
+    includes: ["English and French", "Based on your info, not the internet", "Hands over to you when needed", "A weekly summary of the questions asked"],
+  },
+  {
+    name: "Technical partner",
+    price: "€200/h",
+    pitch: "An expert by the hour, whenever you need one.",
+    includes: ["Advice, setup, troubleshooting", "Remote or on site in Savoie", "Travel costs extra", "No subscription or commitment"],
+  },
+];
+
+const casesEn: typeof cases = [
+  {
+    who: "Concierge service",
+    size: "12 chalets",
+    before: "40 messages a day in peak season. The wifi code, the shuttle, check-in time… and replies sent at 11pm.",
+    fix: "I switch on the AI in the booking software already in place and write it a local knowledge base: shuttles, lift passes, ski school, parking, useful numbers. Automatic arrival and departure messages.",
+    goal: "Most questions handled without you, in English as well as French.",
+    tools: ["Lodgify / Hostaway", "Local FR/EN knowledge base", "WhatsApp"],
+  },
+  {
+    who: "Ski rental shop",
+    size: "1 shop, 6 seasonal staff",
+    before: "The phone rings during the Saturday rush to ask about opening hours and prices. Online bookings arrive by email and are copied by hand.",
+    fix: "Website bookings land straight in the schedule, with a confirmation and a reminder to the customer the day before. A smart FAQ on the website answers pricing questions.",
+    goal: "Fewer calls during the rush, no forgotten bookings.",
+    tools: ["Website", "Make / n8n", "SMS & email"],
+  },
+  {
+    who: "Restaurant",
+    size: "60 covers",
+    before: "Menu in French only, Google reviews unanswered for months, bookings taken by phone during service.",
+    fix: "Menu translated and kept up to date in 4 languages. Every Monday, draft replies to reviews to approve in 5 minutes. The AI phone assistant switched on in the existing booking tool.",
+    goal: "No more calls during service, every review answered.",
+    tools: ["Zenchef / TheFork", "Google Business", "AI translation"],
+  },
+  {
+    who: "Tradesman",
+    size: "Plumber, 3 employees",
+    before: "Quotes are typed up in the evening, two days after the visit. Unpaid invoices get chased when someone remembers.",
+    fix: "We pick a voice-quoting app together, I import your price list and template. Unanswered quotes and invoices are chased automatically.",
+    goal: "The quote goes out the same day, dictated from the van.",
+    tools: ["Obat / Devyz", "Price list", "Automatic reminders"],
+  },
+  {
+    who: "Estate agency",
+    size: "2 agents",
+    before: "Each listing takes an hour to write, then to translate. Enquiries arrive from everywhere, unsorted.",
+    fix: "Listings are written in English and French from your viewing notes. Incoming enquiries are sorted and qualified, with a reply ready to send.",
+    goal: "A listing online in 15 minutes instead of an hour.",
+    tools: ["Claude / ChatGPT", "Mailbox", "Agency software"],
+  },
+];
+
+const stepsEn: typeof steps = [
+  { t: "We talk", d: "A free call to understand your needs. Video, phone, or over a coffee." },
+  { t: "A fixed price", d: "A clear quote with the timeline and what's included." },
+  { t: "It goes live", d: "Delivery, training, follow-up. Everything belongs to you." },
+];
+
+const byLocale = {
+  fr: { webOffers, iaOffers, iaPillars, cases, steps },
+  en: { webOffers: webOffersEn, iaOffers: iaOffersEn, iaPillars: iaPillarsEn, cases: casesEn, steps: stepsEn },
+};
+
+export const contentFor = (locale: "fr" | "en") => byLocale[locale];
