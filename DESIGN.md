@@ -13,6 +13,19 @@ L'élément mémorable est une seule scène Three.js (`NightScene`) : une nuée 
 qui reste collée pendant le hero et trois chapitres, et change de forme au scroll.
 Tout le reste est calme : neige froide, texte net, très peu d'ornements.
 
+## Logo « La trace »
+
+Page de référence : `/identite` (non indexée) : logo, couleurs, générateur de signature Gmail, fichiers.
+
+- Symbole : trois lignes de crête (opacités 35 / 65 / 100 %), la plus proche inachevée, tracée par le
+  phare ambre. Mot-symbole « alpentic » en minuscules, Archivo 400 élargi (wdth 125), point du i = phare.
+- Code : `components/logo.tsx` (`LogoMark`, `Wordmark`, `Logo`), géométrie dans `lib/brand.ts`
+  (mot-symbole vectorisé, ne pas retoucher à la main).
+- `mono` : phare dans la couleur du texte. Obligatoire sous `mix-blend-difference` (barre de navigation),
+  où l'ambre virerait au bleu.
+- Fichiers : `public/brand/` (SVG, PNG, avatar, bannières e-mail et LinkedIn). Icônes du site :
+  `app/icon.svg`, `app/favicon.ico`, `app/apple-icon.png`, `app/opengraph-image.png`.
+
 ## Couleurs
 
 | Jeton | Valeur | Usage |

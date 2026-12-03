@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LogoMark } from "@/components/logo";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
@@ -100,8 +101,9 @@ export default function SiteNav() {
     <>
       {/* Barre du haut : défile avec la page */}
       <header className="absolute inset-x-0 top-0 z-30 flex items-center justify-between px-[var(--gutter)] py-6 text-[0.95rem] text-white mix-blend-difference">
-        <Link href="/" className="group flex items-center gap-1.5">
-          <span className="inline-block transition-transform duration-700 ease-[var(--ease-out)] group-hover:rotate-[360deg]">©</span>
+        <Link href="/" className="group flex items-center gap-2">
+          {/* Symbole en version mono : sous mix-blend-difference, l'ambre virerait au bleu */}
+          <LogoMark mono className="h-[1.35em] w-auto transition-transform duration-700 ease-[var(--ease-out)] group-hover:-translate-y-0.5" />
           {/* Les deux libellés partagent la même case : la largeur suit le plus long, rien n'est coupé */}
           <span className="inline-grid overflow-hidden">
             <span className="[grid-area:1/1] transition-transform duration-500 ease-[var(--ease-out)] group-hover:-translate-y-full">Alpentic</span>

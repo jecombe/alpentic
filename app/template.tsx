@@ -8,6 +8,7 @@ const names: Record<string, string> = {
   "/diagnostic": "Diagnostic",
   "/projets": "Projets",
   "/design-system": "Design system",
+  "/identite": "Identité",
 };
 
 // Rejoué à chaque changement de page : un rideau encre se lève avec le nom de la page
