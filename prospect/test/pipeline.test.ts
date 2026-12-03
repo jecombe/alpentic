@@ -55,6 +55,8 @@ describe("annuaire des entreprises", () => {
     assert.equal(list.length, 1);
     assert.equal(list[0]!.name, "Le Cairn 1600");
     assert.equal(list[0]!.commune, "Tignes");
+    const val = toEstablishments({ total_pages: 1, results: [{ ...sirenePage().results[0]!, matching_etablissements: [{ ...sirenePage().results[0]!.matching_etablissements[0]!, commune: "73304", libelle_commune: "VAL D ISERE" }] }] } as never, new Set(["73304"]), new Set(["56.10A"]));
+    assert.equal(val[0]!.commune, "Val-d'Isère", "nom officiel, pas la graphie de l'annuaire");
     assert.equal(list[0]!.legalName, "SAS LE CAIRN");
   });
 

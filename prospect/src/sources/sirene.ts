@@ -37,6 +37,15 @@ type ApiResult = {
 
 type ApiPage = { results: ApiResult[]; total_pages: number };
 
+// Noms officiels (geo.api.gouv.fr) : l'annuaire écrit la même commune de plusieurs façons
+export const COMMUNE_NAMES: Record<string, string> = {
+  "73054": "Bourg-Saint-Maurice", "73285": "Séez", "73232": "Sainte-Foy-Tarentaise", "73176": "Montvalezan",
+  "73296": "Tignes", "73304": "Val-d'Isère", "73323": "Villaroger", "73197": "Peisey-Nancroix",
+  "73142": "Landry", "73006": "Aime-la-Plagne", "73150": "La Plagne Tarentaise", "73181": "Moûtiers",
+  "73015": "Les Allues", "73227": "Courchevel", "73257": "Les Belleville", "73071": "Champagny-en-Vanoise",
+  "73055": "Bozel", "73206": "Pralognan-la-Vanoise", "73057": "Brides-les-Bains",
+};
+
 const title = (s: string) =>
   s
     .toLowerCase()
@@ -57,7 +66,7 @@ export function toEstablishments(page: ApiPage, communes: Set<string>, nafs: Set
         legalName: r.nom_complet,
         naf: e.activite_principale,
         communeCode: e.commune,
-        commune: title(e.libelle_commune ?? ""),
+        commune: COMMUNE_NAMES[e.commune] ?? title(e.libelle_commune ?? ""),
         address: e.adresse ?? "",
         openedOn: e.date_creation,
       });
