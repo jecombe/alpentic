@@ -1,44 +1,54 @@
-import { readdir, readFile } from "node:fs/promises";
+import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { migrate as drizzleMigrate } from "drizzle-orm/postgres-js/migrator";
+import { readMigrationFiles } from "drizzle-orm/migrator";
+import { sql } from "drizzle-orm";
+import { fileURLToPath } from "node:url";
 import postgres from "postgres";
+import * as schema from "./schema.ts";
 
-export type Sql = postgres.Sql;
+export type Db = PostgresJsDatabase<typeof schema>;
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+export type Executor = Db | Tx;
 
-export function connect(url: string): Sql {
-  return postgres(url, {
-    max: 5,
-    onnotice: () => {},
-    // Les dates restent des objets Date, les entiers 64 bits des nombres
-    types: { bigint: postgres.BigInt },
-    transform: { undefined: null },
-  });
+export function createDb(url: string, max = 5): { db: Db; close: () => Promise<void> } {
+  const client = postgres(url, { max, onnotice: () => {} });
+  return { db: drizzle(client, { schema }), close: () => client.end({ timeout: 5 }) };
 }
 
-const MIGRATIONS = new URL("./migrations/", import.meta.url);
+const FOLDER = fileURLToPath(new URL("./migrations/", import.meta.url));
+const TABLE = "drizzle_migrations";
 
-// Applique, dans l'ordre, les fichiers SQL pas encore passés. Un verrou évite que
-// deux démarrages simultanés (déploiement) appliquent la même migration.
-export async function migrate(sql: Sql): Promise<string[]> {
-  const files = (await readdir(MIGRATIONS)).filter((f) => f.endsWith(".sql")).sort();
-  const applied: string[] = [];
-  await sql.begin(async (tx) => {
-    await tx`SELECT pg_advisory_xact_lock(727274)`;
-    await tx`CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now())`;
-    const done = new Set((await tx<{ name: string }[]>`SELECT name FROM schema_migrations`).map((r) => r.name));
-    for (const f of files) {
-      if (done.has(f)) continue;
-      await tx.unsafe(await readFile(new URL(f, MIGRATIONS), "utf8"));
-      await tx`INSERT INTO schema_migrations (name) VALUES (${f})`;
-      applied.push(f);
-    }
+// Applique les migrations Drizzle. Une base créée par les anciennes migrations SQL (table
+// schema_migrations, jusqu'à 002_triage.sql) a déjà le schéma de 0000_init : on la marque
+// comme appliquée au lieu de la rejouer. Verrou : deux démarrages simultanés ne migrent qu'une fois.
+export async function migrate(db: Db): Promise<string[]> {
+  const files = readMigrationFiles({ migrationsFolder: FOLDER });
+  const baseline = files[0]!;
+  const done: string[] = [];
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(727274)`);
+    await tx.execute(sql.raw(`CREATE TABLE IF NOT EXISTS public.${TABLE} (id serial PRIMARY KEY, hash text NOT NULL, created_at bigint)`));
+    const [{ n }] = (await tx.execute(sql.raw(`SELECT count(*)::int AS n FROM public.${TABLE}`))) as unknown as [{ n: number }];
+    if (n > 0) return;
+    const [{ legacy }] = (await tx.execute(
+      sql`SELECT to_regclass('public.schema_migrations') IS NOT NULL AND to_regclass('public.leads') IS NOT NULL AS legacy`,
+    )) as unknown as [{ legacy: boolean }];
+    if (!legacy) return;
+    const [{ ok }] = (await tx.execute(sql`SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE name = '002_triage.sql') AS ok`)) as unknown as [{ ok: boolean }];
+    if (!ok) throw new Error("Base existante sans la migration 002_triage.sql : à mettre à jour avant de passer sur Drizzle");
+    await tx.execute(sql`INSERT INTO ${sql.raw(`public.${TABLE}`)} (hash, created_at) VALUES (${baseline.hash}, ${baseline.folderMillis})`);
+    done.push("0000_init (base existante reprise)");
   });
-  return applied;
+  const before = await countApplied(db);
+  await drizzleMigrate(db, { migrationsFolder: FOLDER, migrationsSchema: "public", migrationsTable: TABLE });
+  const after = await countApplied(db);
+  for (const f of files.slice(before, after)) done.push(String(f.folderMillis));
+  return done;
 }
 
-// Première ligne d'une requête qui en renvoie toujours une (agrégats)
-export function one<T>(rows: readonly T[]): T {
-  const row = rows[0];
-  if (row === undefined) throw new Error("Requête sans résultat");
-  return row;
+async function countApplied(db: Db): Promise<number> {
+  const rows = (await db.execute(sql.raw(`SELECT count(*)::int AS n FROM public.${TABLE}`))) as unknown as { n: number }[];
+  return rows[0]!.n;
 }
 
 export type EventKind =
@@ -60,41 +70,4 @@ export type EventKind =
   | "chat"
   | "error";
 
-export async function logEvent(
-  sql: Sql,
-  kind: EventKind,
-  message: string,
-  ref: { leadId?: number; opportunityId?: number; data?: Record<string, unknown> } = {},
-) {
-  await sql`
-    INSERT INTO events (kind, lead_id, opportunity_id, message, data)
-    VALUES (${kind}, ${ref.leadId ?? null}, ${ref.opportunityId ?? null}, ${message}, ${sql.json((ref.data ?? {}) as postgres.JSONValue)})
-  `;
-}
-
-// Enregistre chaque exécution de tâche (début, fin, statistiques ou erreur)
-export async function track<T extends Record<string, unknown>>(sql: Sql, job: string, fn: () => Promise<T>): Promise<T> {
-  const [run] = await sql<{ id: number }[]>`INSERT INTO runs (job) VALUES (${job}) RETURNING id`;
-  try {
-    const stats = await fn();
-    await sql`UPDATE runs SET finished_at = now(), ok = true, stats = ${sql.json(stats as postgres.JSONValue)} WHERE id = ${run!.id}`;
-    return stats;
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    await sql`UPDATE runs SET finished_at = now(), ok = false, error = ${message} WHERE id = ${run!.id}`;
-    await logEvent(sql, "error", `La tâche ${job} a échoué : ${message}`);
-    throw err;
-  }
-}
-
-export async function getSetting<T>(sql: Sql, key: string, fallback: T): Promise<T> {
-  const [row] = await sql<{ value: T }[]>`SELECT value FROM settings WHERE key = ${key}`;
-  return row ? row.value : fallback;
-}
-
-export async function setSetting(sql: Sql, key: string, value: unknown) {
-  await sql`
-    INSERT INTO settings (key, value) VALUES (${key}, ${sql.json(value as postgres.JSONValue)})
-    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
-  `;
-}
+export { schema };

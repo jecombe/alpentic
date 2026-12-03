@@ -1,8 +1,7 @@
 import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
-import type { App, LeadRow } from "../app.ts";
+import type { App } from "../app.ts";
 import { imapReady } from "../config.ts";
-import { getSetting, logEvent, setSetting } from "../db/index.ts";
 import { alertsSchema, alertsSystem, replySchema, replySystem } from "../ai/prompts.ts";
 import { esc } from "../bot/format.ts";
 
@@ -12,7 +11,7 @@ import { esc } from "../bot/format.ts";
 export type IncomingMail = { uid: number; from: string; subject: string; text: string };
 
 export async function handleReply(app: App, mail: IncomingMail) {
-  const [lead] = await app.sql<LeadRow[]>`SELECT * FROM leads WHERE lower(email) = lower(${mail.from}) LIMIT 1`;
+  const lead = await app.repo.leads.byEmail(mail.from);
   if (!lead) return false;
   const { data } = await app.ai({
     system: replySystem,
@@ -21,16 +20,16 @@ export async function handleReply(app: App, mail: IncomingMail) {
   });
   if (data.category === "auto_reply") return true;
   if (data.category === "optout") {
-    await app.sql`INSERT INTO optouts (email, reason) VALUES (${mail.from.toLowerCase()}, 'réponse stop') ON CONFLICT DO NOTHING`;
-    await app.sql`UPDATE leads SET status = 'do_not_contact', updated_at = now() WHERE id = ${lead.id}`;
-    await app.sql`UPDATE drafts SET status = 'rejected', decided_at = now() WHERE lead_id = ${lead.id} AND status = 'pending'`;
-    await logEvent(app.sql, "optout", `${lead.name} ne souhaite plus être contacté`, { leadId: lead.id });
+    await app.repo.optouts.add(mail.from, "réponse stop");
+    await app.repo.leads.setStatus(lead.id, "do_not_contact");
+    await app.repo.drafts.rejectPendingForLead(lead.id);
+    await app.repo.events.log("optout", `${lead.name} ne souhaite plus être contacté`, { leadId: lead.id });
     await app.notify.text(`🔕 <b>${esc(lead.name)}</b> a demandé à ne plus être contacté. C'est noté, plus aucun envoi.`);
     return true;
   }
-  await app.sql`UPDATE leads SET status = 'replied', updated_at = now() WHERE id = ${lead.id}`;
-  await app.sql`UPDATE drafts SET status = 'rejected', decided_at = now() WHERE lead_id = ${lead.id} AND status = 'pending' AND kind = 'followup'`;
-  await logEvent(app.sql, "mail.reply", `Réponse de ${lead.name} : ${data.summary}`, { leadId: lead.id, data: { category: data.category } });
+  await app.repo.leads.setStatus(lead.id, "replied");
+  await app.repo.drafts.rejectPendingForLead(lead.id, true);
+  await app.repo.events.log("mail.reply", `Réponse de ${lead.name} : ${data.summary}`, { leadId: lead.id, data: { category: data.category } });
   const icon = data.category === "interested" ? "🔥" : data.category === "not_interested" ? "🙅" : "💬";
   await app.notify.text(`${icon} <b>Réponse de ${esc(lead.name)}</b>\n${esc(data.summary)}\n\n<i>Réponds-lui depuis ta boîte mail.</i>`);
   return true;
@@ -45,16 +44,20 @@ export async function handleAlert(app: App, mail: IncomingMail) {
   let notified = 0;
   for (const item of data.items) {
     const externalId = item.url ?? `${mail.uid}:${item.title}`;
-    const [row] = await app.sql<{ id: number }[]>`
-      INSERT INTO opportunities (source, external_id, title, url, relevance, summary, raw)
-      VALUES ('plateforme', ${externalId}, ${item.title}, ${item.url}, ${item.relevance}, ${item.summary}, ${app.sql.json({ from: mail.from, subject: mail.subject })})
-      ON CONFLICT (source, external_id) DO NOTHING RETURNING id
-    `;
-    if (!row) continue;
-    await logEvent(app.sql, "opportunity.new", `Mission repérée : ${item.title}`, { opportunityId: row.id, data: { relevance: item.relevance } });
+    const id = await app.repo.opportunities.insert({
+      source: "plateforme",
+      external_id: externalId,
+      title: item.title,
+      url: item.url,
+      relevance: item.relevance,
+      summary: item.summary,
+      raw: { from: mail.from, subject: mail.subject },
+    });
+    if (id === null) continue;
+    await app.repo.events.log("opportunity.new", `Mission repérée : ${item.title}`, { opportunityId: id, data: { relevance: item.relevance } });
     if (item.relevance >= 60) {
-      await app.notify.opportunity(row.id);
-      await app.sql`UPDATE opportunities SET status = 'notified' WHERE id = ${row.id}`;
+      await app.notify.opportunity(id);
+      await app.repo.opportunities.setStatus(id, "notified");
       notified++;
     }
   }
@@ -97,11 +100,11 @@ export async function checkInbox(app: App) {
     ] as const) {
       const exists = (await client.list()).some((b) => b.path === folder);
       if (!exists) continue;
-      const since = await getSetting<number | null>(app.sql, key, null);
+      const since = await app.repo.settings.get<number | null>(key, null);
       // Premier passage : on part de maintenant, sans relire tout l'historique
       if (since === null) {
         const status = await client.status(folder, { uidNext: true });
-        await setSetting(app.sql, key, ((status && status.uidNext) || 1) - 1);
+        await app.repo.settings.set(key, ((status && status.uidNext) || 1) - 1);
         continue;
       }
       const mails = await readFolder(client, folder, since);
@@ -112,11 +115,11 @@ export async function checkInbox(app: App) {
           if (folder === "INBOX" && r) stats.replies++;
           if (folder !== "INBOX") stats.alerts += Number(r);
         } catch (err) {
-          await logEvent(app.sql, "error", `Lecture d'un e-mail impossible (${m.subject}) : ${err instanceof Error ? err.message : err}`);
+          await app.repo.events.log("error", `Lecture d'un e-mail impossible (${m.subject}) : ${err instanceof Error ? err.message : err}`);
         }
         last = Math.max(last, m.uid);
       }
-      await setSetting(app.sql, key, last);
+      await app.repo.settings.set(key, last);
     }
   } finally {
     await client.logout().catch(() => {});

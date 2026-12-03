@@ -4,18 +4,18 @@ import { chmod, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
-import { freshDb, insertLead, makeApp } from "./helpers.ts";
-import { logEvent, type Sql } from "../src/db/index.ts";
+import { freshDb, insertDraft, insertLead, makeApp } from "./helpers.ts";
+import type { Db } from "../src/db/index.ts";
 import { createServer, sign, verify } from "../src/web/server.ts";
 import { askClaude, ClaudeError, jsonSchema } from "../src/ai/claude.ts";
 
-let db: Awaited<ReturnType<typeof freshDb>>;
-let sql: Sql;
+let fresh: Awaited<ReturnType<typeof freshDb>>;
+let db: Db;
 before(async () => {
-  db = await freshDb();
-  sql = db.sql;
+  fresh = await freshDb();
+  db = fresh.db;
 });
-after(async () => db.drop());
+after(async () => fresh.drop());
 
 describe("tableau de bord", () => {
   async function login(web: ReturnType<typeof createServer>) {
@@ -25,14 +25,14 @@ describe("tableau de bord", () => {
   }
 
   it("redirige vers la connexion sans session", async () => {
-    const web = createServer(makeApp(sql).app);
+    const web = createServer(makeApp(db).app);
     const res = await web.request("/prospects");
     assert.equal(res.status, 302);
     assert.equal(res.headers.get("location"), "/login");
   });
 
   it("refuse un mauvais mot de passe", async () => {
-    const web = createServer(makeApp(sql).app);
+    const web = createServer(makeApp(db).app);
     const res = await web.request("/login", { method: "POST", body: new URLSearchParams({ password: "non" }) });
     assert.equal(res.status, 401);
   });
@@ -45,14 +45,14 @@ describe("tableau de bord", () => {
   });
 
   it("affiche toutes les pages et échappe les données", async () => {
-    const { app } = makeApp(sql);
+    const { app } = makeApp(db);
     const web = createServer(app);
     const cookie = await login(web);
-    const id = await insertLead(sql, { name: "<script>alert(1)</script>", status: "draft_ready", score: 91, email: "a@b.example", audit: sql.json({ observations: ["Site lent"] }) });
-    await sql`INSERT INTO drafts (lead_id, subject, body) VALUES (${id}, 'Objet test', 'Corps test')`;
-    await logEvent(sql, "lead.researched", "Étude de test", { leadId: id });
-    await sql`INSERT INTO runs (job, finished_at, ok, stats) VALUES ('enrich', now(), true, '{"studied":4,"drafts":1}')`;
-    await sql`INSERT INTO opportunities (source, external_id, title, relevance) VALUES ('boamp', 'x1', 'Refonte du site', 80)`;
+    const id = await insertLead(db, { name: "<script>alert(1)</script>", status: "draft_ready", score: 91, email: "a@b.example", audit: ({ observations: ["Site lent"] }) });
+    await insertDraft(db, { lead_id: id, subject: "Objet test", body: "Corps test" });
+    await app.repo.events.log("lead.researched", "Étude de test", { leadId: id });
+    await app.repo.runs.succeed(await app.repo.runs.start("enrich"), { studied: 4, drafts: 1 });
+    await app.repo.opportunities.insert({ source: "boamp", external_id: "x1", title: "Refonte du site", relevance: 80 });
 
     for (const [path, expected] of [
       ["/", "brouillons à valider"],
@@ -74,7 +74,7 @@ describe("tableau de bord", () => {
   });
 
   it("répond à la sonde de santé sans connexion", async () => {
-    const web = createServer(makeApp(sql).app);
+    const web = createServer(makeApp(db).app);
     const res = await web.request("/healthz");
     assert.deepEqual(await res.json(), { ok: true });
   });

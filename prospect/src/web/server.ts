@@ -2,8 +2,9 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { Hono } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { html } from "hono/html";
-import type { App, DraftRow, LeadRow } from "../app.ts";
-import { getSetting, one } from "../db/index.ts";
+import type { App } from "../app.ts";
+import type { EventRow } from "../db/repo.ts";
+import { LEAD_STATUSES, type LeadStatus } from "../db/schema.ts";
 import { statsLine } from "../text.ts";
 import {
   DRAFT_STATUS, EVENT_LABEL, STATUS, activity, fmtDate, fmtDay, fmtDuration, jobLabel, layout, loginPage, statusPill,
@@ -16,7 +17,7 @@ const COOKIE = "alp_session";
 const SESSION_DAYS = 30;
 const PAGE = 50;
 
-type Ev = { id: number; at: Date; kind: string; lead_id: number | null; message: string; lead_name: string | null };
+type Ev = EventRow;
 
 export function sign(secret: string, expires: number) {
   return `${expires}.${createHmac("sha256", secret).update(`session:${expires}`).digest("base64url")}`;
@@ -59,7 +60,7 @@ export function createServer(app: App) {
 
   web.get("/healthz", async (c) => {
     try {
-      await app.sql`SELECT 1`;
+      await app.repo.ping();
       return c.json({ ok: true });
     } catch {
       return c.json({ ok: false }, 503);
@@ -90,30 +91,11 @@ export function createServer(app: App) {
 
   // ── Vue d'ensemble ──────────────────────────────────────────────────────────
   web.get("/", async (c) => {
-    const k = one(await app.sql<Record<string, number>[]>`
-      SELECT
-        (SELECT count(*) FROM leads)::int AS total,
-        (SELECT count(*) FROM leads WHERE researched_at IS NOT NULL)::int AS studied,
-        (SELECT count(*) FROM leads WHERE status IN ('qualified','draft_ready','contacted','replied','won'))::int AS interesting,
-        (SELECT count(*) FROM drafts WHERE status = 'pending')::int AS pending,
-        (SELECT count(DISTINCT lead_id) FROM drafts WHERE status = 'sent')::int AS contacted,
-        (SELECT count(*) FROM drafts WHERE status = 'sent')::int AS sent,
-        (SELECT count(*) FROM leads WHERE status IN ('replied','won'))::int AS replied,
-        (SELECT count(*) FROM leads WHERE status = 'won')::int AS won,
-        (SELECT count(*) FROM leads WHERE researched_at > now() - interval '7 days')::int AS studied7,
-        (SELECT count(*) FROM drafts WHERE sent_at > now() - interval '7 days')::int AS sent7
-    `);
-    const runs = await app.sql<{ job: string; started_at: Date; finished_at: Date | null; ok: boolean | null; stats: Record<string, unknown>; error: string | null }[]>`
-      SELECT job, started_at, finished_at, ok, stats, error FROM runs ORDER BY started_at DESC LIMIT 8
-    `;
-    const events = await app.sql<Ev[]>`
-      SELECT e.id, e.at, e.kind, e.lead_id, e.message, l.name AS lead_name
-      FROM events e LEFT JOIN leads l ON l.id = e.lead_id ORDER BY e.at DESC LIMIT 25
-    `;
-    const top = await app.sql<LeadRow[]>`
-      SELECT * FROM leads WHERE status IN ('draft_ready','qualified') ORDER BY score DESC NULLS LAST LIMIT 8
-    `;
-    const paused = await getSetting(app.sql, "paused", false);
+    const k = await app.repo.stats.funnel();
+    const runs = await app.repo.runs.recent(8);
+    const events = await app.repo.events.recent(25);
+    const top = await app.repo.leads.top(8);
+    const paused = await app.repo.settings.get("paused", false);
     const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : "—");
     const funnel: [string, number, string][] = [
       ["Prospects trouvés", k.total!, ""],
@@ -183,18 +165,9 @@ export function createServer(app: App) {
     const commune = c.req.query("commune") ?? "";
     const q = (c.req.query("q") ?? "").trim();
     const page = Math.max(1, Number(c.req.query("page") ?? 1) || 1);
-    const where = app.sql`
-      WHERE true
-      ${status && STATUS[status] ? app.sql`AND status = ${status}` : app.sql``}
-      ${commune ? app.sql`AND commune = ${commune}` : app.sql``}
-      ${q ? app.sql`AND (name ILIKE ${"%" + q + "%"} OR legal_name ILIKE ${"%" + q + "%"})` : app.sql``}
-    `;
-    const rows = await app.sql<LeadRow[]>`
-      SELECT * FROM leads ${where}
-      ORDER BY (status = 'new'), score DESC NULLS LAST, updated_at DESC
-      LIMIT ${PAGE + 1} OFFSET ${(page - 1) * PAGE}
-    `;
-    const communes = await app.sql<{ commune: string; n: number }[]>`SELECT commune, count(*)::int AS n FROM leads WHERE commune IS NOT NULL GROUP BY commune ORDER BY commune`;
+    const known = LEAD_STATUSES.find((s) => s === status && STATUS[s]) as LeadStatus | undefined;
+    const rows = await app.repo.leads.search({ status: known, commune: commune || undefined, q: q || undefined, limit: PAGE + 1, offset: (page - 1) * PAGE });
+    const communes = await app.repo.leads.communes();
     const more = rows.length > PAGE;
     const qs = (p: number) => `?${new URLSearchParams({ statut: status, commune, q, page: String(p) })}`;
     const body = html`
@@ -229,15 +202,15 @@ export function createServer(app: App) {
         ${page > 1 ? html`<a class="btn ghost" href="${qs(page - 1)}">Page précédente</a>` : ""}
         ${more ? html`<a class="btn ghost" href="${qs(page + 1)}">Page suivante</a>` : ""}
       </nav>`;
-    return c.html(layout({ title: "Prospects", path: "/prospects", paused: await getSetting(app.sql, "paused", false), body }));
+    return c.html(layout({ title: "Prospects", path: "/prospects", paused: await app.repo.settings.get("paused", false), body }));
   });
 
   web.get("/prospects/:id{[0-9]+}", async (c) => {
     const id = Number(c.req.param("id"));
-    const [l] = await app.sql<LeadRow[]>`SELECT * FROM leads WHERE id = ${id}`;
+    const l = await app.repo.leads.byId(id);
     if (!l) return c.html(layout({ title: "Introuvable", path: "/prospects", body: html`<h1>Prospect introuvable</h1><p><a href="/prospects">Retour à la liste</a></p>` }), 404);
-    const drafts = await app.sql<DraftRow[]>`SELECT * FROM drafts WHERE lead_id = ${id} ORDER BY created_at DESC`;
-    const events = await app.sql<Ev[]>`SELECT id, at, kind, lead_id, message, NULL AS lead_name FROM events WHERE lead_id = ${id} ORDER BY at DESC LIMIT 50`;
+    const drafts = await app.repo.drafts.forLead(id);
+    const events = await app.repo.events.forLead(id, 50);
     const obs = l.audit.observations ?? [];
     const body = html`
       <p><a href="/prospects" class="muted">← Prospects</a></p>
@@ -285,19 +258,14 @@ export function createServer(app: App) {
           <section class="card"><h2>Historique</h2>${timeline(events, false)}</section>
         </div>
       </div>`;
-    return c.html(layout({ title: l.name, path: "/prospects", paused: await getSetting(app.sql, "paused", false), body }));
+    return c.html(layout({ title: l.name, path: "/prospects", paused: await app.repo.settings.get("paused", false), body }));
   });
 
   // ── Journal ─────────────────────────────────────────────────────────────────
   web.get("/journal", async (c) => {
     const kind = c.req.query("type") ?? "";
     const page = Math.max(1, Number(c.req.query("page") ?? 1) || 1);
-    const rows = await app.sql<Ev[]>`
-      SELECT e.id, e.at, e.kind, e.lead_id, e.message, l.name AS lead_name
-      FROM events e LEFT JOIN leads l ON l.id = e.lead_id
-      ${kind && EVENT_LABEL[kind] ? app.sql`WHERE e.kind = ${kind}` : app.sql``}
-      ORDER BY e.at DESC LIMIT ${PAGE + 1} OFFSET ${(page - 1) * PAGE}
-    `;
+    const rows = await app.repo.events.page({ kind: kind && EVENT_LABEL[kind] ? kind : undefined, limit: PAGE + 1, offset: (page - 1) * PAGE });
     const qs = (p: number) => `?${new URLSearchParams({ type: kind, page: String(p) })}`;
     const body = html`
       <h1>Journal</h1>
@@ -313,14 +281,12 @@ export function createServer(app: App) {
         ${page > 1 ? html`<a class="btn ghost" href="${qs(page - 1)}">Plus récent</a>` : ""}
         ${rows.length > PAGE ? html`<a class="btn ghost" href="${qs(page + 1)}">Plus ancien</a>` : ""}
       </nav>`;
-    return c.html(layout({ title: "Journal", path: "/journal", paused: await getSetting(app.sql, "paused", false), body }));
+    return c.html(layout({ title: "Journal", path: "/journal", paused: await app.repo.settings.get("paused", false), body }));
   });
 
   // ── Opportunités ────────────────────────────────────────────────────────────
   web.get("/opportunites", async (c) => {
-    const rows = await app.sql<{ id: number; source: string; title: string; buyer: string | null; url: string | null; deadline: Date | null; relevance: number | null; summary: string | null; status: string; created_at: Date }[]>`
-      SELECT * FROM opportunities ORDER BY created_at DESC LIMIT 100
-    `;
+    const rows = await app.repo.opportunities.latest(100);
     const label: Record<string, string> = { new: "Nouveau", notified: "Signalé", interested: "Intéressant", dismissed: "Écarté" };
     const body = html`
       <h1>Opportunités</h1>
@@ -341,7 +307,7 @@ export function createServer(app: App) {
               )}</tbody></table></div>`
           : html`<p class="empty">Aucune opportunité pour l'instant.</p>`}
       </section>`;
-    return c.html(layout({ title: "Opportunités", path: "/opportunites", paused: await getSetting(app.sql, "paused", false), body }));
+    return c.html(layout({ title: "Opportunités", path: "/opportunites", paused: await app.repo.settings.get("paused", false), body }));
   });
 
   return web;

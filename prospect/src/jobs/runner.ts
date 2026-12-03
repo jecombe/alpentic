@@ -1,6 +1,5 @@
 import { Cron } from "croner";
 import type { App } from "../app.ts";
-import { getSetting, track } from "../db/index.ts";
 import type { JobName } from "../bot/index.ts";
 import { collectLeads, collectTenders } from "./collect.ts";
 import { enrichLeads } from "./enrich.ts";
@@ -18,7 +17,7 @@ export function makeRunner(app: App) {
     if (running.has(name)) throw new Error("cette tâche tourne déjà");
     running.add(name);
     try {
-      return await track(app.sql, name, async () => {
+      return await track(app, name, async () => {
         switch (name) {
           case "collect": {
             const leads = await collectLeads(app);
@@ -42,6 +41,21 @@ export function makeRunner(app: App) {
   };
 }
 
+// Enregistre chaque exécution de tâche (début, fin, statistiques ou erreur)
+async function track<T extends Record<string, unknown>>(app: App, job: string, fn: () => Promise<T>): Promise<T> {
+  const id = await app.repo.runs.start(job);
+  try {
+    const stats = await fn();
+    await app.repo.runs.succeed(id, stats);
+    return stats;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    await app.repo.runs.fail(id, message);
+    await app.repo.events.log("error", `La tâche ${job} a échoué : ${message}`);
+    throw err;
+  }
+}
+
 export function schedule(app: App, runJob: ReturnType<typeof makeRunner>) {
   const plan: [JobName, string][] = [
     ["collect", app.config.CRON_COLLECT],
@@ -53,7 +67,7 @@ export function schedule(app: App, runJob: ReturnType<typeof makeRunner>) {
     ([name, pattern]) =>
       new Cron(pattern, { timezone: app.config.TZ_NAME, protect: true, name }, async () => {
         // La lecture des réponses continue même en pause : on ne veut rater ni un « stop » ni un client
-        if (name !== "inbox" && (await getSetting(app.sql, "paused", false))) return;
+        if (name !== "inbox" && (await app.repo.settings.get("paused", false))) return;
         await runJob(name).catch((err: unknown) => console.error(`[${name}]`, err));
       }),
   );

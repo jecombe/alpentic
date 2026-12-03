@@ -1,7 +1,8 @@
 import { serve } from "@hono/node-server";
 import type { App } from "./app.ts";
 import { loadConfig } from "./config.ts";
-import { connect, logEvent, migrate } from "./db/index.ts";
+import { createDb, migrate } from "./db/index.ts";
+import { makeRepo } from "./db/repo.ts";
 import { askClaude } from "./ai/claude.ts";
 import { smtpMailer } from "./mail/send.ts";
 import { createBot } from "./bot/index.ts";
@@ -11,13 +12,13 @@ import { createServer } from "./web/server.ts";
 // Un seul processus : base de données, bot Telegram, planning des tâches, tableau de bord.
 
 const config = loadConfig();
-const sql = connect(config.DATABASE_URL);
-const applied = await migrate(sql);
+const { db, close } = createDb(config.DATABASE_URL);
+const applied = await migrate(db);
 if (applied.length) console.log(`Migrations appliquées : ${applied.join(", ")}`);
 
 const claude = { bin: config.CLAUDE_BIN, model: config.CLAUDE_MODEL, timeoutMs: config.CLAUDE_TIMEOUT_MS };
 const app: App = {
-  sql,
+  repo: makeRepo(db),
   config,
   ai: (req) => askClaude(claude, req),
   mailer: smtpMailer(config),
@@ -36,7 +37,7 @@ console.log(`Tableau de bord sur le port ${config.PORT}`);
 const telegramDown = async (err: unknown) => {
   const message = `Telegram injoignable : ${err instanceof Error ? err.message : String(err)}`;
   console.error(message);
-  await logEvent(sql, "error", message).catch(() => {});
+  await app.repo.events.log("error", message).catch(() => {});
 };
 try {
   await bot.api.setMyCommands([
@@ -62,7 +63,7 @@ async function shutdown(signal: string) {
   crons.forEach((c) => c.stop());
   await bot.stop().catch(() => {});
   server.close();
-  await sql.end({ timeout: 5 });
+  await close();
   process.exit(0);
 }
 process.on("SIGTERM", () => void shutdown("SIGTERM"));

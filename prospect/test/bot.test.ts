@@ -1,26 +1,26 @@
 import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { Update } from "grammy/types";
-import { freshDb, insertLead, makeApp } from "./helpers.ts";
-import type { Sql } from "../src/db/index.ts";
-import { getSetting } from "../src/db/index.ts";
+import { freshDb, getDraft, getLead, insertDraft, insertLead, makeApp } from "./helpers.ts";
+import type { Db } from "../src/db/index.ts";
+import { makeRepo } from "../src/db/repo.ts";
 import { createBot, type JobName } from "../src/bot/index.ts";
 
 // On fait tourner le vrai bot grammY, mais ses appels à l'API Telegram sont interceptés.
 
-let db: Awaited<ReturnType<typeof freshDb>>;
-let sql: Sql;
+let fresh: Awaited<ReturnType<typeof freshDb>>;
+let db: Db;
 before(async () => {
-  db = await freshDb();
-  sql = db.sql;
+  fresh = await freshDb();
+  db = fresh.db;
 });
-after(async () => db.drop());
+after(async () => fresh.drop());
 
 const ME = 4242;
 type Call = { method: string; payload: Record<string, unknown> };
 
 function harness(answers: unknown[] = []) {
-  const { app, rec } = makeApp(sql, { answers });
+  const { app, rec } = makeApp(db, { answers });
   const calls: Call[] = [];
   const jobs: JobName[] = [];
   const { bot, notifier } = createBot(app, async (name) => (jobs.push(name), { added: 3 }), {
@@ -49,13 +49,13 @@ function harness(answers: unknown[] = []) {
 }
 
 async function pendingDraft(email = "chef@chalet.example") {
-  const leadId = await insertLead(sql, { name: "Chalet <b>Étoile</b>", email, status: "draft_ready", score: 88, offer: "Site vitrine (990 €)", audit: sql.json({ observations: ["Pas de version anglaise"] }) });
-  const [d] = await sql<{ id: number }[]>`INSERT INTO drafts (lead_id, subject, body) VALUES (${leadId}, 'Votre site en anglais', 'Bonjour, …') RETURNING id`;
-  return { leadId, draftId: d!.id };
+  const leadId = await insertLead(db, { name: "Chalet <b>Étoile</b>", email, status: "draft_ready", score: 88, offer: "Site vitrine (990 €)", audit: ({ observations: ["Pas de version anglaise"] }) });
+  const draftId = await insertDraft(db, { lead_id: leadId, subject: "Votre site en anglais", body: "Bonjour, …" });
+  return { leadId, draftId };
 }
 
 beforeEach(async () => {
-  await sql`UPDATE settings SET value = 'false'::jsonb WHERE key = 'paused'`;
+  await makeRepo(db).settings.set("paused", false);
 });
 
 describe("bot Telegram", () => {
@@ -71,7 +71,7 @@ describe("bot Telegram", () => {
     const { draftId } = await pendingDraft("intrus@x.example");
     await h.press(`sendok:${draftId}`, 999);
     assert.equal(h.rec.mails.length, 0);
-    const [d] = await sql`SELECT status FROM drafts WHERE id = ${draftId}`;
+    const d = await getDraft(db, draftId);
     assert.equal(d!.status, "pending");
   });
 
@@ -84,7 +84,7 @@ describe("bot Telegram", () => {
     assert.match(String(card.payload.text), /Pas de version anglaise/);
     const buttons = JSON.stringify(card.payload.reply_markup);
     assert.match(buttons, /send:\d+/);
-    const [d] = await sql`SELECT telegram_message_id FROM drafts WHERE id = ${draftId}`;
+    const d = await getDraft(db, draftId);
     assert.ok(d!.telegram_message_id);
   });
 
@@ -100,7 +100,7 @@ describe("bot Telegram", () => {
     assert.equal(h.rec.mails.length, 1);
     const edited = h.calls.filter((c) => c.method === "editMessageText").at(-1)!;
     assert.match(String(edited.payload.text), /Envoyé/);
-    const [lead] = await sql`SELECT status FROM leads WHERE id = ${leadId}`;
+    const lead = await getLead(db, leadId);
     assert.equal(lead!.status, "contacted");
 
     await h.press(`sendok:${draftId}`);
@@ -111,7 +111,7 @@ describe("bot Telegram", () => {
     const h = harness();
     const { draftId, leadId } = await pendingDraft("skip@x.example");
     await h.press(`skip:${draftId}`);
-    const [lead] = await sql`SELECT status FROM leads WHERE id = ${leadId}`;
+    const lead = await getLead(db, leadId);
     assert.equal(lead!.status, "discarded");
   });
 
@@ -122,7 +122,7 @@ describe("bot Telegram", () => {
     assert.match(h.sent().at(-1)!, /Que faut-il changer/);
     await h.text("fais plus court");
     assert.match(h.rec.aiCalls[0]!.prompt, /Consigne de Jérémy : fais plus court/);
-    const [d] = await sql`SELECT subject, body FROM drafts WHERE id = ${draftId}`;
+    const d = await getDraft(db, draftId);
     assert.equal(d!.subject, "Plus court");
     assert.match(h.sent().at(-1)!, /Plus court/);
   });
@@ -130,11 +130,11 @@ describe("bot Telegram", () => {
   it("une action proposée par l'IA attend le feu vert", async () => {
     const h = harness([{ reply: "Je peux mettre en pause.", action: { type: "pause", lead_id: null, instruction: null } }]);
     await h.text("mets tout en pause stp");
-    assert.equal(await getSetting(sql, "paused", false), false, "rien n'est fait avant validation");
+    assert.equal(await makeRepo(db).settings.get("paused", false), false, "rien n'est fait avant validation");
     const proposal = h.calls.filter((c) => c.method === "sendMessage").at(-1)!;
     const token = /act:yes:(\w+)/.exec(JSON.stringify(proposal.payload.reply_markup))![1]!;
     await h.press(`act:yes:${token}`);
-    assert.equal(await getSetting(sql, "paused", false), true);
+    assert.equal(await makeRepo(db).settings.get("paused", false), true);
   });
 
   it("les commandes lancent les tâches en arrière-plan", async () => {

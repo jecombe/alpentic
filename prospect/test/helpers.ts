@@ -1,24 +1,27 @@
 import { randomBytes } from "node:crypto";
 import postgres from "postgres";
+import { and, eq, type SQL } from "drizzle-orm";
 import type { Ai, App, Mailer, Notifier } from "../src/app.ts";
 import { loadConfig, type Config } from "../src/config.ts";
-import { connect, migrate, type Sql } from "../src/db/index.ts";
+import { createDb, migrate, type Db } from "../src/db/index.ts";
+import { makeRepo } from "../src/db/repo.ts";
+import { drafts, leads } from "../src/db/schema.ts";
 
 // Chaque fichier de test travaille dans sa propre base, créée puis supprimée.
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? "postgres://postgres:test@localhost:54329/postgres";
 
-export async function freshDb(): Promise<{ sql: Sql; url: string; drop: () => Promise<void> }> {
+export async function freshDb(): Promise<{ db: Db; url: string; drop: () => Promise<void> }> {
   const name = `t_${randomBytes(5).toString("hex")}`;
   const admin = postgres(ADMIN_URL, { max: 1, onnotice: () => {} });
   await admin.unsafe(`CREATE DATABASE ${name}`);
   const url = ADMIN_URL.replace(/\/[^/]*$/, `/${name}`);
-  const sql = connect(url);
-  await migrate(sql);
+  const { db, close } = createDb(url);
+  await migrate(db);
   return {
-    sql,
+    db,
     url,
     drop: async () => {
-      await sql.end({ timeout: 2 });
+      await close();
       await admin.unsafe(`DROP DATABASE ${name} WITH (FORCE)`);
       await admin.end({ timeout: 2 });
     },
@@ -50,7 +53,7 @@ export function fakeAi(rec: Recorded, answers: unknown[]): Ai {
   }) as Ai;
 }
 
-export function makeApp(sql: Sql, opts: { answers?: unknown[]; config?: Record<string, string>; mailFails?: boolean } = {}) {
+export function makeApp(db: Db, opts: { answers?: unknown[]; config?: Record<string, string>; mailFails?: boolean } = {}) {
   const rec: Recorded = { texts: [], cards: [], opportunities: [], mails: [], aiCalls: [] };
   const mailer: Mailer = {
     ready: true,
@@ -65,11 +68,11 @@ export function makeApp(sql: Sql, opts: { answers?: unknown[]; config?: Record<s
     draftCard: async (id) => void rec.cards.push(id),
     opportunity: async (id) => void rec.opportunities.push(id),
   };
-  const app: App = { sql, config: testConfig(opts.config), ai: fakeAi(rec, opts.answers ?? []), mailer, notify };
+  const app: App = { repo: makeRepo(db), config: testConfig(opts.config), ai: fakeAi(rec, opts.answers ?? []), mailer, notify };
   return { app, rec };
 }
 
-export async function insertLead(sql: Sql, over: Record<string, unknown> = {}) {
+export async function insertLead(db: Db, over: Omit<Partial<typeof leads.$inferInsert>, "opened_on"> & { opened_on?: string } = {}) {
   const row = {
     siret: randomBytes(7).toString("hex"),
     name: "Le Chalet Test",
@@ -78,12 +81,32 @@ export async function insertLead(sql: Sql, over: Record<string, unknown> = {}) {
     commune_code: "73296",
     commune: "Tignes",
     address: "Le Lac 73320 TIGNES",
-    opened_on: "2025-11-02",
     source: "sirene",
     ...over,
+    opened_on: new Date(over.opened_on ?? "2025-11-02"),
   };
-  const [lead] = await sql<{ id: number }[]>`INSERT INTO leads ${sql(row)} RETURNING id`;
+  const [lead] = await db.insert(leads).values(row).returning({ id: leads.id });
   return lead!.id;
+}
+
+// Lecture directe pour les vérifications des tests
+export async function getLead(db: Db, id: number) {
+  const [l] = await db.select().from(leads).where(eq(leads.id, id));
+  return l;
+}
+
+export async function getDraft(db: Db, id: number) {
+  const [d] = await db.select().from(drafts).where(eq(drafts.id, id));
+  return d;
+}
+
+export async function draftsOf(db: Db, leadId: number, where?: SQL) {
+  return db.select().from(drafts).where(and(eq(drafts.lead_id, leadId), where));
+}
+
+export async function insertDraft(db: Db, d: typeof drafts.$inferInsert) {
+  const [row] = await db.insert(drafts).values(d).returning({ id: drafts.id });
+  return row!.id;
 }
 
 export const research = (over: Record<string, unknown> = {}) => ({

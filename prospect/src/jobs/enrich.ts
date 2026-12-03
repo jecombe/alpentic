@@ -1,5 +1,4 @@
 import type { App, LeadRow } from "../app.ts";
-import { logEvent } from "../db/index.ts";
 import { nafLabel } from "../naf.ts";
 import { researchPrompt, researchSchema, researchSystem, type Research } from "../ai/prompts.ts";
 
@@ -38,7 +37,7 @@ const cleanEmail = (e: string | null) => (e && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test
 export async function applyResearch(app: App, lead: LeadRow, r: Research, speed: number | null) {
   const website = cleanUrl(r.website);
   const email = cleanEmail(r.email);
-  const optedOut = email ? (await app.sql`SELECT 1 FROM optouts WHERE email = ${email}`).length > 0 : false;
+  const optedOut = email ? await app.repo.optouts.has(email) : false;
   // Introuvable en ligne n'est pas une raison d'écarter : un commerce qui ouvre sans site est
   // souvent la meilleure piste (à aller voir). Seuls un motif explicite ou un score faible écartent.
   const discard = Boolean(r.discard_reason) || r.score < DISCARD_BELOW;
@@ -47,28 +46,30 @@ export async function applyResearch(app: App, lead: LeadRow, r: Research, speed:
 
   const observations = speed !== null && speed < 50 ? [...r.observations, `Site lent sur mobile (PageSpeed ${speed}/100)`] : r.observations;
 
-  await app.sql.begin(async (tx) => {
-    await tx`
-      UPDATE leads SET
-        status = ${status}, score = ${r.score}, offer = ${r.offer}, angle = ${r.angle},
-        website = ${website}, email = ${email}, phone = ${r.phone},
-        audit = ${tx.json({ found: r.found, observations, discard_reason: r.discard_reason })},
-        pagespeed = ${speed}, research_error = NULL, researched_at = now(), updated_at = now()
-      WHERE id = ${lead.id}
-    `;
-    if (withDraft) {
-      await tx`INSERT INTO drafts (lead_id, kind, subject, body) VALUES (${lead.id}, 'first', ${r.subject}, ${r.body})`;
-    }
-  });
+  await app.repo.leads.applyResearch(
+    lead.id,
+    {
+      status,
+      score: r.score,
+      offer: r.offer,
+      angle: r.angle,
+      website,
+      email,
+      phone: r.phone,
+      audit: { found: r.found, observations, discard_reason: r.discard_reason },
+      pagespeed: speed,
+    },
+    withDraft ? { subject: r.subject, body: r.body } : null,
+  );
 
   if (discard) {
-    await logEvent(app.sql, "lead.discarded", `${lead.name} écarté : ${r.discard_reason ?? `score ${r.score}`}`, { leadId: lead.id, data: { score: r.score } });
+    await app.repo.events.log("lead.discarded", `${lead.name} écarté : ${r.discard_reason ?? `score ${r.score}`}`, { leadId: lead.id, data: { score: r.score } });
   } else {
-    await logEvent(app.sql, "lead.researched", `${lead.name} étudié : ${r.score}/100, ${r.offer}`, {
+    await app.repo.events.log("lead.researched", `${lead.name} étudié : ${r.score}/100, ${r.offer}`, {
       leadId: lead.id,
       data: { score: r.score, email: Boolean(email), website },
     });
-    if (withDraft) await logEvent(app.sql, "draft.created", `Brouillon prêt pour ${lead.name}`, { leadId: lead.id });
+    if (withDraft) await app.repo.events.log("draft.created", `Brouillon prêt pour ${lead.name}`, { leadId: lead.id });
   }
   return status;
 }
@@ -76,13 +77,7 @@ export async function applyResearch(app: App, lead: LeadRow, r: Research, speed:
 export async function enrichLeads(app: App, opts: { limit?: number; leadIds?: number[]; fetchImpl?: typeof fetch } = {}) {
   const limit = opts.limit ?? app.config.ENRICH_PER_RUN;
   // Priorité aux mieux notés au tri, puis aux établissements récents (ils ont tout à construire)
-  const leads = opts.leadIds?.length
-    ? await app.sql<LeadRow[]>`SELECT * FROM leads WHERE id IN ${app.sql(opts.leadIds)}`
-    : await app.sql<LeadRow[]>`
-        SELECT * FROM leads WHERE status = 'new' AND research_error IS NULL
-        ORDER BY triaged_at IS NULL, triage DESC NULLS LAST, opened_on DESC NULLS LAST, created_at
-        LIMIT ${limit}
-      `;
+  const leads = opts.leadIds?.length ? await app.repo.leads.byIds(opts.leadIds) : await app.repo.leads.toEnrich(limit);
 
   const stats = { studied: 0, drafts: 0, discarded: 0, failed: 0, tokens: 0, searches: 0 };
   for (const lead of leads) {
@@ -108,8 +103,8 @@ export async function enrichLeads(app: App, opts: { limit?: number; leadIds?: nu
     } catch (err) {
       stats.failed++;
       const message = err instanceof Error ? err.message : String(err);
-      await app.sql`UPDATE leads SET research_error = ${message}, updated_at = now() WHERE id = ${lead.id}`;
-      await logEvent(app.sql, "error", `Recherche impossible pour ${lead.name} : ${message}`, { leadId: lead.id });
+      await app.repo.leads.setResearchError(lead.id, message);
+      await app.repo.events.log("error", `Recherche impossible pour ${lead.name} : ${message}`, { leadId: lead.id });
       // Abonnement à sa limite : inutile d'insister cette nuit
       if (/limit|quota|rate/i.test(message)) break;
     }

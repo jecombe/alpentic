@@ -1,6 +1,7 @@
 import type { App } from "./app.ts";
 import { loadConfig } from "./config.ts";
-import { connect, migrate } from "./db/index.ts";
+import { createDb, migrate } from "./db/index.ts";
+import { makeRepo } from "./db/repo.ts";
 import { askClaude } from "./ai/claude.ts";
 import { smtpMailer } from "./mail/send.ts";
 import { createBot, type JobName } from "./bot/index.ts";
@@ -18,14 +19,14 @@ if (!name || ![...jobs, "migrate", "triage"].includes(name)) {
 }
 
 const config = loadConfig();
-const sql = connect(config.DATABASE_URL);
+const { db, close } = createDb(config.DATABASE_URL);
 try {
-  const applied = await migrate(sql);
+  const applied = await migrate(db);
   if (name === "migrate") {
     console.log(applied.length ? `Appliquées : ${applied.join(", ")}` : "Base déjà à jour");
   } else {
     const app: App = {
-      sql,
+      repo: makeRepo(db),
       config,
       ai: (req) => askClaude({ bin: config.CLAUDE_BIN, model: config.CLAUDE_MODEL, timeoutMs: config.CLAUDE_TIMEOUT_MS }, req),
       mailer: smtpMailer(config),
@@ -40,5 +41,5 @@ try {
     console.log(JSON.stringify(stats, null, 2));
   }
 } finally {
-  await sql.end({ timeout: 5 });
+  await close();
 }

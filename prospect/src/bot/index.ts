@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { Bot, InlineKeyboard, type Context } from "grammy";
-import type { App, DraftRow, LeadRow, Notifier } from "../app.ts";
-import { getSetting, logEvent, one, setSetting } from "../db/index.ts";
+import type { App, Notifier } from "../app.ts";
+import type { LeadStatus } from "../db/schema.ts";
 import { sendApprovedDraft } from "../mail/send.ts";
 import { chatSchema, chatSystem, rewriteSchema, rewriteSystem } from "../ai/prompts.ts";
 import { nafLabel } from "../naf.ts";
@@ -38,14 +38,7 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
   const pendingEdit = new Map<number, number>(); // chat → brouillon en cours de modification
   const pendingActions = new Map<string, PendingAction>();
 
-  const loadDraft = async (id: number) => {
-    const [row] = await app.sql<(DraftRow & { lead: LeadRow })[]>`
-      SELECT d.*, to_jsonb(l) AS lead FROM drafts d JOIN leads l ON l.id = d.lead_id WHERE d.id = ${id}
-    `;
-    if (!row) return null;
-    const lead = { ...row.lead, opened_on: row.lead.opened_on ? new Date(row.lead.opened_on) : null } as LeadRow;
-    return { draft: row as DraftRow, lead };
-  };
+  const loadDraft = (id: number) => app.repo.drafts.withLead(id);
 
   // ── Ce que les tâches envoient ──────────────────────────────────────────────
   const raw: Notifier = {
@@ -60,12 +53,10 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
         link_preview_options: { is_disabled: true },
         reply_markup: cardKeyboard(draftId),
       });
-      await app.sql`UPDATE drafts SET telegram_message_id = ${msg.message_id} WHERE id = ${draftId}`;
+      await app.repo.drafts.setTelegramMessage(draftId, msg.message_id);
     },
     async opportunity(id) {
-      const [o] = await app.sql<{ title: string; buyer: string | null; url: string | null; deadline: Date | null; summary: string | null; relevance: number | null; source: string }[]>`
-        SELECT title, buyer, url, deadline, summary, relevance, source FROM opportunities WHERE id = ${id}
-      `;
+      const o = await app.repo.opportunities.byId(id);
       if (!o) return;
       await bot.api.sendMessage(chatId, opportunityCard(o), {
         parse_mode: "HTML",
@@ -83,7 +74,7 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
       try {
         await fn(...a);
       } catch (err) {
-        await logEvent(app.sql, "error", `Telegram (${what}) : ${err instanceof Error ? err.message : String(err)}`).catch(() => {});
+        await app.repo.events.log("error", `Telegram (${what}) : ${err instanceof Error ? err.message : String(err)}`).catch(() => {});
       }
     };
   const notifier: Notifier = {
@@ -111,15 +102,10 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
   bot.command(["start", "aide", "help"], (ctx) => ctx.reply(HELP, { parse_mode: "HTML" }));
 
   bot.command("stats", async (ctx) => {
-    const rows = await app.sql<{ status: string; n: number }[]>`SELECT status, count(*)::int AS n FROM leads GROUP BY status`;
+    const rows = await app.repo.leads.countByStatus();
     const by = Object.fromEntries(rows.map((r) => [r.status, r.n])) as Record<string, number>;
-    const m = one(await app.sql<{ sent: number; today: number; pending: number }[]>`
-      SELECT count(*) FILTER (WHERE status = 'sent')::int AS sent,
-             count(*) FILTER (WHERE status = 'sent' AND sent_at > date_trunc('day', now()))::int AS today,
-             count(*) FILTER (WHERE status = 'pending')::int AS pending
-      FROM drafts
-    `);
-    const paused = await getSetting(app.sql, "paused", false);
+    const m = await app.repo.drafts.counts();
+    const paused = await app.repo.settings.get("paused", false);
     const total = rows.reduce((a, r) => a + r.n, 0);
     await ctx.reply(
       [
@@ -139,11 +125,11 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
   bot.command("chercher", (ctx) => background(ctx, "collect", "Recherche de prospects"));
   bot.command("etudier", (ctx) => background(ctx, "enrich", "Étude des prospects"));
   bot.command("pause", async (ctx) => {
-    await setSetting(app.sql, "paused", true);
+    await app.repo.settings.set("paused", true);
     await ctx.reply("⏸ Tâches automatiques en pause. /reprendre pour les relancer.");
   });
   bot.command("reprendre", async (ctx) => {
-    await setSetting(app.sql, "paused", false);
+    await app.repo.settings.set("paused", false);
     await ctx.reply("▶️ C'est reparti.");
   });
 
@@ -182,9 +168,9 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
     const id = Number(ctx.match[1]);
     const found = await loadDraft(id);
     if (!found || found.draft.status !== "pending") return ctx.answerCallbackQuery("Déjà traité.");
-    await app.sql`UPDATE drafts SET status = 'rejected', decided_at = now() WHERE id = ${id}`;
-    if (found.draft.kind === "first") await app.sql`UPDATE leads SET status = 'discarded', updated_at = now() WHERE id = ${found.lead.id}`;
-    await logEvent(app.sql, "draft.rejected", `Brouillon ignoré pour ${found.lead.name}`, { leadId: found.lead.id });
+    await app.repo.drafts.reject(id);
+    if (found.draft.kind === "first") await app.repo.leads.setStatus(found.lead.id, "discarded");
+    await app.repo.events.log("draft.rejected", `Brouillon ignoré pour ${found.lead.name}`, { leadId: found.lead.id });
     await ctx.editMessageText(`${draftCard(found.lead, found.draft)}\n\n<b>⏭ Ignoré</b>`, { parse_mode: "HTML", link_preview_options: { is_disabled: true } });
     await ctx.answerCallbackQuery("Ignoré");
   });
@@ -203,7 +189,7 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
 
   bot.callbackQuery(/^opp:(yes|no):(\d+)$/, async (ctx) => {
     const yes = ctx.match[1] === "yes";
-    await app.sql`UPDATE opportunities SET status = ${yes ? "interested" : "dismissed"} WHERE id = ${Number(ctx.match[2])}`;
+    await app.repo.opportunities.setStatus(Number(ctx.match[2]), yes ? "interested" : "dismissed");
     await ctx.editMessageReplyMarkup({ reply_markup: { inline_keyboard: [] } });
     await ctx.answerCallbackQuery(yes ? "Noté comme intéressant" : "Écarté");
   });
@@ -228,7 +214,7 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
     await ctx.replyWithChatAction("typing");
     try {
       const { data } = await app.ai({ system: chatSystem, prompt: `${await chatContext()}\n\nMessage de Jérémy : ${ctx.message.text}`, schema: chatSchema });
-      await logEvent(app.sql, "chat", `Discussion : ${ctx.message.text.slice(0, 120)}`);
+      await app.repo.events.log("chat", `Discussion : ${ctx.message.text.slice(0, 120)}`);
       const a = data.action;
       if (a.type === "none") return ctx.reply(data.reply);
       const token = randomBytes(6).toString("hex");
@@ -252,8 +238,8 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
         prompt: `Prospect : ${found.lead.name} (${nafLabel(found.lead.naf)}, ${found.lead.commune}).\nE-mail actuel :\nObjet : ${found.draft.subject}\n\n${found.draft.body}\n\nConsigne de Jérémy : ${instruction}`,
         schema: rewriteSchema,
       });
-      await app.sql`UPDATE drafts SET subject = ${data.subject}, body = ${data.body} WHERE id = ${draftId}`;
-      await logEvent(app.sql, "draft.edited", `Brouillon modifié pour ${found.lead.name} : « ${instruction.slice(0, 80)} »`, { leadId: found.lead.id });
+      await app.repo.drafts.rewrite(draftId, data.subject, data.body);
+      await app.repo.events.log("draft.edited", `Brouillon modifié pour ${found.lead.name} : « ${instruction.slice(0, 80)} »`, { leadId: found.lead.id });
       // L'ancienne carte perd ses boutons, la nouvelle version arrive en dessous
       if (found.draft.telegram_message_id) {
         await bot.api.editMessageReplyMarkup(chatId, found.draft.telegram_message_id, { reply_markup: { inline_keyboard: [] } }).catch(() => {});
@@ -267,10 +253,10 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
   async function executeAction(ctx: Context, a: PendingAction) {
     switch (a.type) {
       case "pause":
-        await setSetting(app.sql, "paused", true);
+        await app.repo.settings.set("paused", true);
         return void (await ctx.reply("⏸ En pause."));
       case "resume":
-        await setSetting(app.sql, "paused", false);
+        await app.repo.settings.set("paused", false);
         return void (await ctx.reply("▶️ C'est reparti."));
       case "run_collect":
         return background(ctx, "collect", "Recherche de prospects");
@@ -278,22 +264,21 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
         return background(ctx, "enrich", "Étude des prospects");
       case "research":
         if (!a.leadId) break;
-        await app.sql`UPDATE leads SET status = 'new', research_error = NULL WHERE id = ${a.leadId} AND status NOT IN ('contacted','replied','won','do_not_contact')`;
+        await app.repo.leads.resetForResearch(a.leadId);
         return background(ctx, "enrich", `Nouvelle étude du prospect ${a.leadId}`, { leadIds: [a.leadId] });
       case "rewrite": {
         if (!a.leadId) break;
-        const [d] = await app.sql<{ id: number }[]>`SELECT id FROM drafts WHERE lead_id = ${a.leadId} AND status = 'pending' ORDER BY id DESC LIMIT 1`;
-        if (!d) return void (await ctx.reply("Aucun brouillon en attente pour ce prospect."));
-        return rewriteDraft(ctx, d.id, a.instruction ?? "améliore-le");
+        const draftId = await app.repo.drafts.latestPendingForLead(a.leadId);
+        if (draftId === null) return void (await ctx.reply("Aucun brouillon en attente pour ce prospect."));
+        return rewriteDraft(ctx, draftId, a.instruction ?? "améliore-le");
       }
       case "set_status": {
-        const allowed = ["won", "lost", "discarded", "do_not_contact", "qualified"];
-        if (!a.leadId || !a.instruction || !allowed.includes(a.instruction)) break;
-        await app.sql`UPDATE leads SET status = ${a.instruction}, updated_at = now() WHERE id = ${a.leadId}`;
-        if (a.instruction === "do_not_contact") {
-          await app.sql`INSERT INTO optouts (email, reason) SELECT email, 'demande manuelle' FROM leads WHERE id = ${a.leadId} AND email IS NOT NULL ON CONFLICT DO NOTHING`;
-        }
-        await logEvent(app.sql, "lead.status", `Statut changé : ${a.instruction}`, { leadId: a.leadId });
+        const allowed: LeadStatus[] = ["won", "lost", "discarded", "do_not_contact", "qualified"];
+        const status = allowed.find((s) => s === a.instruction);
+        if (!a.leadId || !status) break;
+        await app.repo.leads.setStatus(a.leadId, status);
+        if (status === "do_not_contact") await app.repo.optouts.addForLead(a.leadId, "demande manuelle");
+        await app.repo.events.log("lead.status", `Statut changé : ${a.instruction}`, { leadId: a.leadId });
         return void (await ctx.reply("C'est noté."));
       }
     }
@@ -301,12 +286,9 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
   }
 
   async function chatContext() {
-    const leads = await app.sql<{ id: number; name: string; commune: string | null; naf: string | null; score: number | null; status: string; email: string | null }[]>`
-      SELECT id, name, commune, naf, score, status, email FROM leads
-      WHERE status <> 'new' ORDER BY updated_at DESC LIMIT 40
-    `;
-    const counts = await app.sql<{ status: string; n: number }[]>`SELECT status, count(*)::int AS n FROM leads GROUP BY status`;
-    const paused = await getSetting(app.sql, "paused", false);
+    const leads = await app.repo.leads.recentlyWorked(40);
+    const counts = await app.repo.leads.countByStatus();
+    const paused = await app.repo.settings.get("paused", false);
     return [
       `Tâches automatiques : ${paused ? "en pause" : "actives"}.`,
       `Prospects par statut : ${counts.map((c) => `${c.status} ${c.n}`).join(", ") || "aucun"}.`,
@@ -316,7 +298,7 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
   }
 
   bot.catch(async (err) => {
-    await logEvent(app.sql, "error", `Bot Telegram : ${err.message}`).catch(() => {});
+    await app.repo.events.log("error", `Bot Telegram : ${err.message}`).catch(() => {});
   });
 
   return { bot, notifier };
