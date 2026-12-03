@@ -24,11 +24,12 @@ export const adminOrderUrl = (d: Deps, orderId: string) => `${d.config.baseUrl}/
 export type CatalogEntry = Offer & { depositPct: number; totalCents: number; depositCents: number };
 
 // Offres en vente, avec le total TTC et l'acompte calculés selon les réglages du moment
-export async function catalog(d: Deps): Promise<{ offers: CatalogEntry[]; ordersOpen: boolean; vatRate: number }> {
+export async function catalog(d: Deps): Promise<{ offers: CatalogEntry[]; ordersOpen: boolean; vatRate: number; depositPct: number }> {
   const [offers, settings] = await Promise.all([d.repos.offers.list({ activeOnly: true }), d.repos.settings.get()]);
   return {
     ordersOpen: settings.ordersOpen,
     vatRate: settings.vatRate,
+    depositPct: settings.depositPct,
     offers: offers.map((o) => {
       const pct = o.depositPct ?? settings.depositPct;
       const s = split(o.priceCents, settings.vatRate, pct);

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AutomationFlow, ExpressTimeline } from "@/components/diagrams";
 import Effects from "@/components/effects";
-import OfferTabs from "@/components/offer-tabs";
+import { ForTab, OfferPanel, OfferSwitcher, OfferTabsProvider } from "@/components/offer-tabs";
 import SiteFooter from "@/components/site-footer";
 import { Label, Lines, PageHero, PriceList, SectionHead } from "@/components/ui";
 import { contentFor } from "@/lib/content";
@@ -23,6 +24,7 @@ const fr = {
   offers: "Les offres",
   offersMeta: (n: number) => `(${n} offres)`,
   tabs: { ia: "Automatisations", web: "Sites web", aria: "Type d'offres" },
+  question: "Vous cherchez plutôt…",
   ia: {
     title: ["Les tâches répétitives,", "automatisées."],
     text: "Je ne vous vends pas un logiciel de plus. Je fais marcher ceux que vous avez déjà, je connecte le reste, et je reste là pendant la saison.",
@@ -47,7 +49,8 @@ const fr = {
     label: (n: number) => `(B) Exemples concrets · (${n})`,
     aria: "Exemples concrets",
     title: ["Ce que ça", "change,", "en vrai."],
-    text: "Cinq situations qu'on retrouve partout en Savoie, des stations aux villes, et ce que je mets en place pour chacune.",
+    text: "Cinq situations qu'on retrouve partout en Savoie, des stations aux villes, et ce que j'automatise pour chacune.",
+    textWeb: "Quatre commerces de la vallée, ce qui leur manquait en ligne, et ce que leur nouveau site a changé.",
     scroll: "Faites défiler →",
     before: "Avant",
     fix: "Ce que je mets en place",
@@ -72,6 +75,7 @@ const en: typeof fr = {
   offers: "Offers",
   offersMeta: (n: number) => `(${n} offers)`,
   tabs: { ia: "Automation", web: "Websites", aria: "Type of offer" },
+  question: "You're looking for…",
   ia: {
     title: ["Repetitive tasks,", "automated."],
     text: "I won't sell you yet another piece of software. I make the ones you already have work, connect the rest, and stay on hand through the season.",
@@ -96,7 +100,8 @@ const en: typeof fr = {
     label: (n: number) => `(B) Real examples · (${n})`,
     aria: "Real examples",
     title: ["What it", "changes,", "for real."],
-    text: "Five situations you find all over Savoie, from ski resorts to towns, and what I set up for each one.",
+    text: "Five situations you find all over Savoie, from ski resorts to towns, and what I automate for each one.",
+    textWeb: "Four businesses in the valley, what they were missing online, and what their new website changed.",
     scroll: "Scroll →",
     before: "Before",
     fix: "What I set up",
@@ -116,7 +121,7 @@ export default async function WebIA({ params }: PageProps<"/[lang]/web-ia">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const t = lang === "en" ? en : fr;
-  const { cases, iaOffers, iaPillars, steps, webOffers } = contentFor(lang);
+  const { cases, webCases, iaOffers, iaPillars, steps, webOffers } = contentFor(lang);
 
   return (
     <main className="overflow-x-clip">
@@ -138,144 +143,152 @@ export default async function WebIA({ params }: PageProps<"/[lang]/web-ia">) {
         }
       />
 
-      {/* Offres : bascule IA / Web, IA par défaut */}
-      <section id="offres" className="scroll-mt-20 px-[var(--gutter)] pb-[var(--section)]">
-        {/* Ancres conservées pour les liens /web-ia#ia et /web-ia#web */}
-        <span id="ia" className="block scroll-mt-20" aria-hidden />
-        <span id="web" className="block scroll-mt-20" aria-hidden />
-        <SectionHead num="A" label={t.offers} meta={t.offersMeta(iaOffers.length + webOffers.length)} />
-        <OfferTabs
-          counts={{ ia: iaOffers.length, web: webOffers.length }}
-          labels={t.tabs}
-          ia={
-            <>
-              <div className="mt-10 grid grid-cols-12 gap-x-[var(--gutter)] gap-y-12">
-                <div className="col-span-12 lg:col-span-6">
-                  <h2 className="t-h2">
-                    <Lines lines={[t.ia.title[0], <em key="e">{t.ia.title[1]}</em>]} />
-                  </h2>
-                  <p data-fade className="mt-8 max-w-md text-muted">{t.ia.text}</p>
-                </div>
-
-                {/* Exemple de conversation gérée par l'assistant (en anglais : la clientèle des stations) */}
-                <figure data-fade className="col-span-12 self-end rounded-[6px] bg-chalk p-5 sm:p-7 lg:col-span-5 lg:col-start-8">
-                  <figcaption className="t-label flex justify-between text-muted">
-                    <span>{t.ia.chatCaption}</span>
-                    <span>23:14</span>
-                  </figcaption>
-                  <div className="mt-6 space-y-3 text-[0.95rem] leading-snug">
-                    <p className="max-w-[85%] rounded-[14px] rounded-bl-[3px] bg-paper-2 px-4 py-3">
-                      Hi! We just arrived. What&apos;s the wifi code? And where do we buy ski passes for tomorrow?
-                    </p>
-                    <p className="ml-auto max-w-[85%] rounded-[14px] rounded-br-[3px] bg-ink px-4 py-3 text-chalk">
-                      Welcome Emma! Wifi: <b>Sorbiers-Guest</b>, the code is on the fridge. Passes can be bought online
-                      tonight and collected at the machines by the funicular. The free shuttle stops 200 m from the chalet.
-                    </p>
-                    <p className="max-w-[85%] rounded-[14px] rounded-bl-[3px] bg-paper-2 px-4 py-3">Perfect, thanks!</p>
-                  </div>
-                  <p className="t-label mt-6 border-t border-rule pt-3 text-muted">{t.ia.chatNote}</p>
-                </figure>
-              </div>
-
-              <ol className="mt-24 grid grid-cols-12 gap-x-[var(--gutter)] gap-y-10">
-                {iaPillars.map((p, i) => (
-                  <li key={p.t} data-fade className="col-span-12 border-t border-ink pt-4 md:col-span-4">
-                    <p className="font-serif text-5xl font-light italic">{i + 1}.</p>
-                    <h3 className="t-h3 mt-8">{p.t}</h3>
-                    <p className="mt-4 max-w-sm text-muted">{p.d}</p>
-                  </li>
-                ))}
-              </ol>
-
-              <div className="mt-24 grid grid-cols-12 gap-x-[var(--gutter)] gap-y-10">
-                {t.ia.stats.map(([n, l]) => (
-                  <div key={n} data-fade className="col-span-12 border-t border-rule pt-4 sm:col-span-4">
-                    <p className="font-serif text-[clamp(4rem,9vw,9rem)] font-light leading-none tracking-[-0.05em]">{n}</p>
-                    <p className="mt-3 max-w-[15rem] text-muted">{l}</p>
-                  </div>
-                ))}
-                <Label className="col-span-12">{t.ia.source}</Label>
-              </div>
-
-              <div className="mt-24">
-                <h3 className="t-h2">
-                  <Lines lines={[t.ia.offersTitle]} />
-                </h3>
-                <p data-fade className="mt-5 max-w-md text-muted">{t.ia.offersText}</p>
-                <div className="mt-12">
-                  <PriceList offers={iaOffers} />
-                  <Label className="mt-4">{t.pricesNote}</Label>
-                </div>
-              </div>
-            </>
-          }
-          web={
-            <>
-              <div className="mt-10 grid grid-cols-12 gap-x-[var(--gutter)] gap-y-8">
-                <h2 className="t-h2 col-span-12 md:col-span-7">
-                  <Lines lines={[t.web.title[0], <em key="e">{t.web.title[1]}</em>]} />
+      <OfferTabsProvider>
+        {/* Offres : bascule Automatisations / Sites web, automatisations par défaut */}
+        <section id="offres" className="scroll-mt-20 px-[var(--gutter)] pb-[var(--section)]">
+          {/* Ancres conservées pour les liens /web-ia#ia et /web-ia#web */}
+          <span id="ia" className="block scroll-mt-20" aria-hidden />
+          <span id="web" className="block scroll-mt-20" aria-hidden />
+          <SectionHead num="A" label={t.offers} meta={t.offersMeta(iaOffers.length + webOffers.length)} />
+          <OfferSwitcher counts={{ ia: iaOffers.length, web: webOffers.length }} labels={t.tabs} question={t.question} />
+          <OfferPanel id="ia">
+            <div className="mt-10 grid grid-cols-12 gap-x-[var(--gutter)] gap-y-12">
+              <div className="col-span-12 lg:col-span-6">
+                <h2 className="t-h2">
+                  <Lines lines={[t.ia.title[0], <em key="e">{t.ia.title[1]}</em>]} />
                 </h2>
-                <p data-fade className="col-span-12 max-w-md self-end text-muted md:col-span-4 md:col-start-9">{t.web.text}</p>
+                <p data-fade className="mt-8 max-w-md text-muted">{t.ia.text}</p>
+                <AutomationFlow locale={lang} />
               </div>
-              <div className="mt-14">
-                <PriceList offers={webOffers} />
+
+              {/* Exemple de conversation gérée par l'assistant (en anglais : la clientèle des stations) */}
+              <figure data-fade className="col-span-12 self-end rounded-[6px] bg-chalk p-5 sm:p-7 lg:col-span-5 lg:col-start-8">
+                <figcaption className="t-label flex justify-between text-muted">
+                  <span>{t.ia.chatCaption}</span>
+                  <span>23:14</span>
+                </figcaption>
+                <div className="mt-6 space-y-3 text-[0.95rem] leading-snug">
+                  <p className="max-w-[85%] rounded-[14px] rounded-bl-[3px] bg-paper-2 px-4 py-3">
+                    Hi! We just arrived. What&apos;s the wifi code? And where do we buy ski passes for tomorrow?
+                  </p>
+                  <p className="ml-auto max-w-[85%] rounded-[14px] rounded-br-[3px] bg-ink px-4 py-3 text-chalk">
+                    Welcome Emma! Wifi: <b>Sorbiers-Guest</b>, the code is on the fridge. Passes can be bought online
+                    tonight and collected at the machines by the funicular. The free shuttle stops 200 m from the chalet.
+                  </p>
+                  <p className="max-w-[85%] rounded-[14px] rounded-bl-[3px] bg-paper-2 px-4 py-3">Perfect, thanks!</p>
+                </div>
+                <p className="t-label mt-6 border-t border-rule pt-3 text-muted">{t.ia.chatNote}</p>
+              </figure>
+            </div>
+
+            <ol className="mt-24 grid grid-cols-12 gap-x-[var(--gutter)] gap-y-10">
+              {iaPillars.map((p, i) => (
+                <li key={p.t} data-fade className="col-span-12 border-t border-ink pt-4 md:col-span-4">
+                  <p className="font-serif text-5xl font-light italic">{i + 1}.</p>
+                  <h3 className="t-h3 mt-8">{p.t}</h3>
+                  <p className="mt-4 max-w-sm text-muted">{p.d}</p>
+                </li>
+              ))}
+            </ol>
+
+            <div className="mt-24 grid grid-cols-12 gap-x-[var(--gutter)] gap-y-10">
+              {t.ia.stats.map(([n, l]) => (
+                <div key={n} data-fade className="col-span-12 border-t border-rule pt-4 sm:col-span-4">
+                  <p className="font-serif text-[clamp(4rem,9vw,9rem)] font-light leading-none tracking-[-0.05em]">{n}</p>
+                  <p className="mt-3 max-w-[15rem] text-muted">{l}</p>
+                </div>
+              ))}
+              <Label className="col-span-12">{t.ia.source}</Label>
+            </div>
+
+            <div className="mt-24">
+              <h3 className="t-h2">
+                <Lines lines={[t.ia.offersTitle]} />
+              </h3>
+              <p data-fade className="mt-5 max-w-md text-muted">{t.ia.offersText}</p>
+              <div className="mt-12">
+                <PriceList offers={iaOffers} />
                 <Label className="mt-4">{t.pricesNote}</Label>
               </div>
-              <p className="mt-10">
-                <Link href={lp(lang, "/commander")} className="btn-amber">
-                  {t.web.cta}
-                </Link>
-              </p>
-            </>
-          }
-        />
-      </section>
-
-      {/* Cas concrets : défilement horizontal */}
-      <section id="exemples" data-hscroll aria-label={t.cases.aria} className="bg-paper-2 motion-reduce:overflow-x-auto">
-        <div data-hscroll-track className="flex flex-col lg:h-svh lg:w-max lg:flex-row lg:items-stretch">
-          <div className="flex shrink-0 flex-col justify-between px-[var(--gutter)] py-20 lg:w-[34vw] lg:py-24">
-            <Label>{t.cases.label(cases.length)}</Label>
-            <div>
-              <h2 className="t-h2 mt-8">
-                <Lines lines={[t.cases.title[0], t.cases.title[1], <em key="t">{t.cases.title[2]}</em>]} />
-              </h2>
-              <p className="mt-8 max-w-sm text-muted">{t.cases.text}</p>
             </div>
-            <Label className="mt-8 hidden lg:block">{t.cases.scroll}</Label>
-          </div>
-          {cases.map((c, i) => (
-            <article
-              key={c.who}
-              className="flex shrink-0 flex-col gap-8 border-t border-rule px-[var(--gutter)] py-12 lg:w-[min(30rem,32vw)] lg:justify-between lg:border-l lg:border-t-0 lg:py-24"
-            >
-              <div>
-                <Label>
-                  {String(i + 1).padStart(2, "0")} · {c.size}
-                </Label>
-                <h3 className="t-h3 mt-4">{c.who}</h3>
-              </div>
-              <dl className="space-y-6 text-[0.95rem] leading-relaxed">
-                <div>
-                  <dt className="t-label text-muted">{t.cases.before}</dt>
-                  <dd className="mt-1.5 text-muted">{c.before}</dd>
-                </div>
-                <div>
-                  <dt className="t-label text-muted">{t.cases.fix}</dt>
-                  <dd className="mt-1.5">{c.fix}</dd>
-                </div>
-                <div>
-                  <dt className="t-label text-signal">{t.cases.goal}</dt>
-                  <dd className="mt-1.5 font-serif text-2xl leading-tight tracking-[-0.01em]">{c.goal}</dd>
-                </div>
-              </dl>
+          </OfferPanel>
+          <OfferPanel id="web">
+            <div className="mt-10 grid grid-cols-12 gap-x-[var(--gutter)] gap-y-8">
+              <h2 className="t-h2 col-span-12 md:col-span-7">
+                <Lines lines={[t.web.title[0], <em key="e">{t.web.title[1]}</em>]} />
+              </h2>
+              <p data-fade className="col-span-12 max-w-md self-end text-muted md:col-span-4 md:col-start-9">{t.web.text}</p>
+            </div>
+            <div className="mt-14">
+              <PriceList offers={webOffers} />
+              <Label className="mt-4">{t.pricesNote}</Label>
+            </div>
+            <ExpressTimeline locale={lang} className="mt-14 max-w-3xl" />
+            <p className="mt-10">
+              <Link href={lp(lang, "/commander")} className="btn-amber">
+                {t.web.cta}
+              </Link>
+            </p>
+          </OfferPanel>
+        </section>
+
+        {/* Cas concrets : défilement horizontal */}
+        <section id="exemples" data-hscroll aria-label={t.cases.aria} className="bg-paper-2 motion-reduce:overflow-x-auto">
+          <div data-hscroll-track className="flex flex-col lg:h-svh lg:w-max lg:flex-row lg:items-stretch">
+            <div className="flex shrink-0 flex-col justify-between px-[var(--gutter)] py-20 lg:w-[34vw] lg:py-24">
               <Label>
-                {t.cases.tools} {c.tools.join(", ")}
+                <ForTab inline id="ia">{t.cases.label(cases.length)}</ForTab>
+                <ForTab inline id="web">{t.cases.label(webCases.length)}</ForTab>
               </Label>
-            </article>
-          ))}
-        </div>
-      </section>
+              <div>
+                <h2 className="t-h2 mt-8">
+                  <Lines lines={[t.cases.title[0], t.cases.title[1], <em key="t">{t.cases.title[2]}</em>]} />
+                </h2>
+                <p className="mt-8 max-w-sm text-muted">
+                  <ForTab inline id="ia">{t.cases.text}</ForTab>
+                  <ForTab inline id="web">{t.cases.textWeb}</ForTab>
+                </p>
+              </div>
+              <Label className="mt-8 hidden lg:block">{t.cases.scroll}</Label>
+            </div>
+            {([["ia", cases], ["web", webCases]] as const).map(([id, list]) => (
+              <ForTab key={id} id={id}>
+                {list.map((c, i) => (
+                  <article
+                    key={c.who}
+                    style={{ animationDelay: `${i * 70}ms` }}
+                    className="case-in flex shrink-0 flex-col gap-8 border-t border-rule px-[var(--gutter)] py-12 lg:w-[min(30rem,32vw)] lg:justify-between lg:border-l lg:border-t-0 lg:py-24"
+                  >
+                    <div>
+                      <Label>
+                        {String(i + 1).padStart(2, "0")} · {c.size}
+                      </Label>
+                      <h3 className="t-h3 mt-4">{c.who}</h3>
+                    </div>
+                    <dl className="space-y-6 text-[0.95rem] leading-relaxed">
+                      <div>
+                        <dt className="t-label text-muted">{t.cases.before}</dt>
+                        <dd className="mt-1.5 text-muted">{c.before}</dd>
+                      </div>
+                      <div>
+                        <dt className="t-label text-muted">{t.cases.fix}</dt>
+                        <dd className="mt-1.5">{c.fix}</dd>
+                      </div>
+                      <div>
+                        <dt className="t-label text-signal">{t.cases.goal}</dt>
+                        <dd className="mt-1.5 font-serif text-2xl leading-tight tracking-[-0.01em]">{c.goal}</dd>
+                      </div>
+                    </dl>
+                    <Label>
+                      {t.cases.tools} {c.tools.join(", ")}
+                    </Label>
+                  </article>
+                ))}
+              </ForTab>
+            ))}
+          </div>
+        </section>
+      </OfferTabsProvider>
 
       {/* Méthode */}
       <section id="methode" className="scroll-mt-20 px-[var(--gutter)] py-[var(--section)]">

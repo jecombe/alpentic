@@ -352,3 +352,42 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .offer-panel:not([hidden]) { animation: none; }
 }
+
+/* Exemples concrets : les cartes entrent en cascade à chaque changement d'onglet */
+.case-in {
+  animation: offer-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .case-in { animation: none; }
+}
+
+/* Schéma des automatisations : la demande parcourt la chaîne, chaque étape s'allume à son passage */
+.flow-dot {
+  animation: flow-run 3.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+@keyframes flow-run {
+  0% { left: 0; opacity: 0; transform: translateX(-50%); }
+  6% { opacity: 1; }
+  88% { left: 100%; opacity: 1; transform: translateX(-50%); }
+  100% { left: 100%; opacity: 0; transform: translateX(-50%); }
+}
+.flow-node {
+  animation: flow-node 3.6s ease-out infinite;
+}
+@keyframes flow-node {
+  0%, 12% { background: var(--signal); border-color: var(--signal); }
+  30%, 100% { background: var(--paper); border-color: var(--ink); }
+}
+
+/* Frise du site express : les barres se tracent de gauche à droite */
+.timeline-bar {
+  transform-origin: left;
+  animation: timeline-grow 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes timeline-grow {
+  from { transform: scaleX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flow-dot { animation: none; left: 100%; transform: translateX(-50%); }
+  .flow-node, .timeline-bar { animation: none; }
+}

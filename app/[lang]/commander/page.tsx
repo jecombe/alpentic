@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { catalog, type CatalogEntry } from "@/shop/application/orders";
 import { formatEur } from "@/shop/domain/money";
+import { ExpressTimeline } from "@/components/diagrams";
 import { AccountHeader, Loading, Notice } from "@/components/shop/account-header";
 import { Check, Field, Radio, TextArea } from "@/components/shop/fields";
 import { ActionForm } from "@/components/shop/form";
@@ -56,14 +57,7 @@ async function Content({ l, searchParams }: { l: Locale; searchParams: PageProps
           </ul>
           <section className="mt-16 border-t border-rule pt-4">
             <h2 className="t-label text-muted">{p.howTitle}</h2>
-            <ol className="mt-6 grid gap-6 md:grid-cols-3">
-              {p.how.map((s, i) => (
-                <li key={i} className="flex gap-4">
-                  <span className="t-h3 text-muted tabular-nums">{i + 1}</span>
-                  <p className="pt-1">{s}</p>
-                </li>
-              ))}
-            </ol>
+            <ExpressTimeline locale={l} depositPct={cat.depositPct} className="mt-6" />
           </section>
         </>
       ) : (

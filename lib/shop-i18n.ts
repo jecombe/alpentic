@@ -205,11 +205,6 @@ const fr = {
     loginFirst: "Pour commander, connectez-vous ou créez un compte : il vous servira à suivre votre site.",
     closed: "Les commandes sont fermées pour le moment.",
     howTitle: "Comment ça se passe",
-    how: [
-      "Vous réglez l'acompte : la fabrication commence, votre adresse d'aperçu est réservée.",
-      "Vous suivez l'avancement ici, et testez le site sur son aperçu dès qu'il est livré.",
-      "Quand tout vous convient, vous réglez le solde : le site passe en ligne sur son domaine.",
-    ],
   },
   profile: {
     title: "Profil",
@@ -331,11 +326,6 @@ const en: typeof fr = {
     loginFirst: "To order, sign in or create an account: you'll use it to follow your website.",
     closed: "Orders are closed for now.",
     howTitle: "How it works",
-    how: [
-      "You pay the deposit: work begins and your preview address is reserved.",
-      "You follow progress here, and test the website on its preview once delivered.",
-      "When you're happy, you pay the balance: the website goes live on its domain.",
-    ],
   },
   profile: {
     title: "Profile",

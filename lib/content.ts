@@ -120,6 +120,42 @@ export const cases = [
   },
 ];
 
+// Exemples côté sites web : ce que le site express change, montrés quand l'onglet « Sites web » est choisi
+export const webCases: typeof cases = [
+  {
+    who: "Moniteur de ski indépendant",
+    size: "Seul, 4 mois de saison",
+    before: "Pas de site : les clients le trouvent par le bouche-à-oreille, réservent par SMS, et les créneaux se croisent.",
+    fix: "Un site express d'une page, en français et en anglais, avec ses cours, ses tarifs et un formulaire de réservation. Commandé en ligne, en ligne la semaine suivante.",
+    goal: "Trouvé sur Google dès le premier hiver, réservations au même endroit.",
+    tools: ["Site express", "Fiche Google", "Formulaire de réservation"],
+  },
+  {
+    who: "Chambres d'hôtes",
+    size: "5 chambres",
+    before: "Tout passe par les plateformes, qui prennent 15 à 18 % de chaque réservation. L'ancien site n'est plus mis à jour depuis 2019.",
+    fix: "Un site vitrine refait, rapide sur téléphone, avec photos, disponibilités et réservation en direct. Les plateformes restent, mais ne sont plus le seul chemin.",
+    goal: "Une partie des réservations en direct, sans commission.",
+    tools: ["Site vitrine", "Réservation directe", "FR / EN"],
+  },
+  {
+    who: "Boulangerie-épicerie",
+    size: "Village de station",
+    before: "Les horaires changent avec la saison et personne ne les trouve. Le téléphone sonne pour demander si c'est ouvert.",
+    fix: "Une page claire avec horaires, commandes de pain pour les chalets et plan d'accès, reliée à la fiche Google. Les horaires se changent en deux clics.",
+    goal: "Moins d'appels, des commandes de chalets la veille au soir.",
+    tools: ["Site express", "Fiche Google", "Commandes en ligne"],
+  },
+  {
+    who: "Bar-restaurant",
+    size: "Refonte d'un vieux site",
+    before: "Site lent, illisible sur téléphone, carte en PDF. Les touristes abandonnent avant de trouver le menu.",
+    fix: "Refonte complète : carte lisible en 4 langues, photos, réservation et lien vers les avis. L'aperçu est testé par l'équipe avant la mise en ligne.",
+    goal: "Un site qui s'ouvre en une seconde et donne envie de réserver.",
+    tools: ["Refonte", "Carte multilingue", "Réservation"],
+  },
+];
+
 export const steps = [
   { t: "On se parle", d: "Un appel gratuit pour analyser vos besoins. En visio, au téléphone ou autour d'un café." },
   { t: "Un prix fixe", d: "Un devis clair avec le délai et ce qui est inclus." },
@@ -240,6 +276,41 @@ const casesEn: typeof cases = [
   },
 ];
 
+const webCasesEn: typeof cases = [
+  {
+    who: "Independent ski instructor",
+    size: "Solo, 4-month season",
+    before: "No website: clients find him by word of mouth, book by text, and time slots get mixed up.",
+    fix: "A one-page express website in English and French, with lessons, prices and a booking form. Ordered online, live the following week.",
+    goal: "Found on Google from the first winter, bookings in one place.",
+    tools: ["Express website", "Google profile", "Booking form"],
+  },
+  {
+    who: "Bed and breakfast",
+    size: "5 rooms",
+    before: "Everything goes through booking platforms that take 15 to 18% of each stay. The old website hasn't been updated since 2019.",
+    fix: "A rebuilt business website, fast on phones, with photos, availability and direct booking. The platforms stay, but they're no longer the only way in.",
+    goal: "Part of the bookings direct, with no commission.",
+    tools: ["Business website", "Direct booking", "EN / FR"],
+  },
+  {
+    who: "Village bakery and grocery",
+    size: "Ski resort village",
+    before: "Opening hours change with the season and nobody can find them. The phone rings to ask whether it's open.",
+    fix: "A clear page with opening hours, bread orders for chalets and directions, linked to the Google profile. Hours change in two clicks.",
+    goal: "Fewer calls, chalet orders placed the night before.",
+    tools: ["Express website", "Google profile", "Online orders"],
+  },
+  {
+    who: "Bar-restaurant",
+    size: "Rebuilding an old website",
+    before: "Slow website, unreadable on phones, menu as a PDF. Tourists give up before finding it.",
+    fix: "A full rebuild: a readable menu in 4 languages, photos, booking and a link to reviews. The team tests the preview before it goes live.",
+    goal: "A website that opens in a second and makes people want to book.",
+    tools: ["Rebuild", "Multilingual menu", "Booking"],
+  },
+];
+
 const stepsEn: typeof steps = [
   { t: "We talk", d: "A free call to understand your needs. Video, phone, or over a coffee." },
   { t: "A fixed price", d: "A clear quote with the timeline and what's included." },
@@ -247,8 +318,8 @@ const stepsEn: typeof steps = [
 ];
 
 const byLocale = {
-  fr: { webOffers, iaOffers, iaPillars, cases, steps },
-  en: { webOffers: webOffersEn, iaOffers: iaOffersEn, iaPillars: iaPillarsEn, cases: casesEn, steps: stepsEn },
+  fr: { webOffers, iaOffers, iaPillars, cases, webCases, steps },
+  en: { webOffers: webOffersEn, iaOffers: iaOffersEn, iaPillars: iaPillarsEn, cases: casesEn, webCases: webCasesEn, steps: stepsEn },
 };
 
 export const contentFor = (locale: "fr" | "en") => byLocale[locale];
