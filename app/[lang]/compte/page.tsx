@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { myOrders } from "@/shop/application/orders";
+import { formatLabel, myUpcomingBookings } from "@/shop/application/bookings";
+import { formatSlot } from "@/shop/domain/booking";
 import { amounts } from "@/shop/domain/order";
 import { formatEur } from "@/shop/domain/money";
 import { AccountHeader, Notice } from "@/components/shop/account-header";
 import { ActionForm } from "@/components/shop/form";
 import { StatusPill } from "@/components/shop/order-bits";
-import { resendVerifyAction } from "./actions";
+import { cancelBookingAction, resendVerifyAction } from "./actions";
 import { pageDeps, requirePageUser } from "@/lib/shop-session";
 import { shopText } from "@/lib/shop-i18n";
 import { isLocale, lp } from "@/lib/i18n";
@@ -18,13 +20,15 @@ export default async function Account({ params, searchParams }: PageProps<"/[lan
   const l = isLocale(lang) ? lang : "fr";
   const user = await requirePageUser(l, lp(l, "/compte"));
   const t = shopText(l);
-  const list = await myOrders(await pageDeps(), user);
+  const d = await pageDeps();
+  const [list, upcoming] = await Promise.all([myOrders(d, user), myUpcomingBookings(d, user)]);
   const verified = (await searchParams).verifie;
 
   return (
     <>
       <AccountHeader l={l} user={user} title={t.orders.title} current="orders" />
       <div className="space-y-3">
+        {(await searchParams).rdv === "1" && <Notice tone="ok">{t.book.booked}</Notice>}
         {verified === "1" && <Notice tone="ok">{t.verify.done}</Notice>}
         {verified === "0" && <Notice tone="warn">{t.verify.failed}</Notice>}
         {!user.emailVerifiedAt && (
@@ -36,6 +40,26 @@ export default async function Account({ params, searchParams }: PageProps<"/[lan
           </Notice>
         )}
       </div>
+
+      {upcoming.length > 0 && (
+        <section className="mt-8">
+          <h2 className="t-label text-muted">{t.book.mine}</h2>
+          <ul className="mt-3 space-y-2">
+            {upcoming.map((b) => (
+              <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] bg-chalk px-5 py-4">
+                <div>
+                  <p className="font-medium first-letter:uppercase">{formatSlot(b.startsAt, l)}</p>
+                  <p className="t-label mt-1 text-muted">
+                    {formatLabel(b.format, l)} · {(l === "en" ? b.offerNameEn : b.offerNameFr) ?? t.book.aboutFree}
+                    {b.launch && ` · ${t.book.launch}`}
+                  </p>
+                </div>
+                <ActionForm action={cancelBookingAction.bind(null, l, b.id)} submit={t.book.cancel} tone="ghost" confirm={t.book.cancelConfirm} className="[&>div]:mt-0" />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {list.length === 0 ? (
         <div className="mt-10 rounded-[6px] border border-dashed border-rule px-6 py-14 text-center">

@@ -37,6 +37,8 @@ const errorsFr: Record<ErrorCode, string> = {
   message_empty: "Écrivez votre message.",
   message_too_long: "Message trop long (4 000 caractères au plus).",
   invalid_launch: "Offre de lancement invalide : date AAAA-MM-JJ, nombre de places entier, prix de lancement inférieur au prix normal.",
+  invalid_agenda: "Disponibilités invalides : plages au format 09:00-12:00, jours fermés au format AAAA-MM-JJ.",
+  slot_unavailable: "Ce créneau vient d'être pris ou n'est plus disponible. Choisissez-en un autre.",
 };
 
 const errorsEn: Record<ErrorCode, string> = {
@@ -71,6 +73,8 @@ const errorsEn: Record<ErrorCode, string> = {
   message_empty: "Please write your message.",
   message_too_long: "Message too long (4,000 characters max).",
   invalid_launch: "Invalid launch offer.",
+  invalid_agenda: "Invalid availability.",
+  slot_unavailable: "This slot has just been taken or is no longer available. Please pick another one.",
 };
 
 export const errorMessage = (code: ErrorCode, l: Locale) => (l === "en" ? errorsEn : errorsFr)[code];
@@ -101,7 +105,7 @@ export const paymentStatusLabel: Record<Locale, Record<PaymentStatus, string>> =
 
 const fr = {
   area: "Espace client",
-  nav: { orders: "Mes commandes", profile: "Profil", order: "Commander un site", admin: "Admin", logout: "Se déconnecter" },
+  nav: { orders: "Mes commandes", profile: "Profil", order: "Commander", admin: "Admin", logout: "Se déconnecter" },
   loading: "Chargement…",
   login: {
     title: "Connexion",
@@ -195,8 +199,8 @@ const fr = {
     talkDirect: "Vous préférez l'e-mail ?",
   },
   place: {
-    title: "Commander un site",
-    intro: "Choisissez une offre. Vous réglez un acompte pour lancer la fabrication, et le solde seulement une fois le site terminé et testé.",
+    title: "Commander",
+    intro: "Une automatisation commence par un premier appel, gratuit. Un site web se commande en ligne : un acompte pour lancer la fabrication, le solde une fois le site terminé et testé.",
     from: "à partir de",
     quote: "Sur devis",
     depositOf: "acompte de",
@@ -229,6 +233,32 @@ const fr = {
     closed: "Les commandes sont fermées pour le moment.",
     howTitle: "Comment ça se passe",
   },
+  book: {
+    title: "Réserver un premier appel",
+    intro: "Pour une automatisation, on commence par en parler : 30 minutes pour comprendre vos journées et vos outils, puis je vous envoie un devis chiffré. Gratuit et sans engagement.",
+    about: "Sujet",
+    aboutFree: "Je ne sais pas encore, on en parle",
+    format: "Comment on se parle ?",
+    formats: { phone: "Téléphone", video: "Visio", meeting: "Rencontre en Savoie" },
+    slot: "Choisissez un créneau",
+    slotHint: "Heure de Paris",
+    noSlot: "Plus de créneau libre pour le moment : écrivez-moi à contact@alpentic.com.",
+    topic: "En deux mots, qu'aimeriez-vous automatiser ? (facultatif)",
+    topicPlaceholder: "Ex. : les devis prennent trop de temps, les clients posent toujours les mêmes questions…",
+    submit: "Réserver ce créneau",
+    loginFirst: "Pour réserver, connectez-vous ou créez un compte : vous y retrouverez votre rendez-vous.",
+    mine: "Mes rendez-vous",
+    cancel: "Annuler",
+    cancelConfirm: "Annuler ce rendez-vous ?",
+    booked: "Rendez-vous confirmé : un e-mail vient de partir avec le lien pour l'ajouter à votre agenda.",
+    status: { booked: "Confirmé", cancelled: "Annulé", done: "Passé" },
+    launch: "−30 % sur le devis (offre de lancement)",
+    start: "Réserver un premier appel",
+    discovery: "Pas encore sûr de ce qu'il vous faut ? Réservez un appel découverte : on fait le point ensemble.",
+    switchQuestion: "Que voulez-vous lancer ?",
+    tabs: { ia: "Une automatisation", web: "Un site web", aria: "Type de projet" },
+    off: (pct: number) => `−${pct} %`,
+  },
   profile: {
     title: "Profil",
     save: "Enregistrer",
@@ -246,7 +276,7 @@ const fr = {
 
 const en: typeof fr = {
   area: "Customer area",
-  nav: { orders: "My orders", profile: "Profile", order: "Order a website", admin: "Admin", logout: "Sign out" },
+  nav: { orders: "My orders", profile: "Profile", order: "Order", admin: "Admin", logout: "Sign out" },
   loading: "Loading…",
   login: {
     title: "Sign in",
@@ -333,8 +363,8 @@ const en: typeof fr = {
     talkDirect: "Prefer email?",
   },
   place: {
-    title: "Order a website",
-    intro: "Choose an offer. You pay a deposit to start the work, and the balance only once the website is finished and tested.",
+    title: "Order",
+    intro: "An automation starts with a free first call. A website is ordered online: a deposit to start the work, the balance once it's finished and tested.",
     from: "from",
     quote: "On quote",
     depositOf: "deposit of",
@@ -366,6 +396,32 @@ const en: typeof fr = {
     contactNote: "After your order, I'll get in touch to clarify the project. You can also write to me at any time from your account to add information, a logo or photos.",
     closed: "Orders are closed for now.",
     howTitle: "How it works",
+  },
+  book: {
+    title: "Book a first call",
+    intro: "For an automation, we start by talking: 30 minutes to understand your days and your tools, then I send you a costed quote. Free, no commitment.",
+    about: "Topic",
+    aboutFree: "Not sure yet, let's talk",
+    format: "How shall we talk?",
+    formats: { phone: "Phone", video: "Video call", meeting: "Meeting in Savoie" },
+    slot: "Pick a slot",
+    slotHint: "Paris time",
+    noSlot: "No free slot right now: email me at contact@alpentic.com.",
+    topic: "In a few words, what would you like to automate? (optional)",
+    topicPlaceholder: "E.g. quotes take too long, customers keep asking the same questions…",
+    submit: "Book this slot",
+    loginFirst: "To book, sign in or create an account: you'll find your appointment there.",
+    mine: "My appointments",
+    cancel: "Cancel",
+    cancelConfirm: "Cancel this appointment?",
+    booked: "Appointment confirmed: an email is on its way with a link to add it to your calendar.",
+    status: { booked: "Confirmed", cancelled: "Cancelled", done: "Done" },
+    launch: "−30% on the quote (launch offer)",
+    start: "Book a first call",
+    discovery: "Not sure what you need yet? Book a discovery call: we'll look at it together.",
+    switchQuestion: "What would you like to launch?",
+    tabs: { ia: "An automation", web: "A website", aria: "Type of project" },
+    off: (pct: number) => `−${pct}%`,
   },
   profile: {
     title: "Profile",

@@ -1,7 +1,7 @@
 import { listOffers } from "@/shop/application/admin";
 import { formatEur } from "@/shop/domain/money";
 import type { Offer } from "@/shop/domain/offer";
-import { Check, Field, TextArea } from "@/components/shop/fields";
+import { Check, Field, Select, TextArea } from "@/components/shop/fields";
 import { ActionForm } from "@/components/shop/form";
 import { createOfferAction, updateOfferAction } from "../actions";
 import { pageDeps, requirePageAdmin } from "@/lib/shop-session";
@@ -22,6 +22,7 @@ export default async function AdminOffers() {
           <details key={o.id} className="group rounded-[6px] bg-chalk open:pb-2">
             <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-3 p-5">
               <span className="t-h3">
+                <span className="t-label mr-2 rounded-full bg-paper-2 px-2 py-0.5 align-middle text-muted">{o.category === "automation" ? "Automatisation" : "Site"}</span>
                 {o.nameFr} {!o.active && <span className="t-label ml-2 rounded-full bg-paper-2 px-2 py-0.5 align-middle text-muted">masquée</span>}
               </span>
               <span className="tabular-nums text-muted">
@@ -51,6 +52,7 @@ export default async function AdminOffers() {
 function OfferFields({ o }: { o?: Offer }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
+      <Select label="Type d'offre" name="category" defaultValue={o?.category ?? "web"} options={[["web", "Site web : commandé et payé en ligne"], ["automation", "Automatisation : commence par un rendez-vous"]]} className="sm:col-span-2" />
       <Field label="Nom (FR)" name="nameFr" defaultValue={o?.nameFr} required />
       <Field label="Nom (EN)" name="nameEn" defaultValue={o?.nameEn} />
       <Field label="Identifiant dans l'adresse" name="slug" defaultValue={o?.slug} placeholder="site-vitrine" required />

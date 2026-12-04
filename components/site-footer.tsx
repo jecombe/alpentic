@@ -16,7 +16,7 @@ const T = {
       { q: "Passer à l'atelier ?", label: "Sur rendez-vous", mail: "Rendez-vous", value: "Bourg-Saint-Maurice" },
     ],
     footer: "Pied de page",
-    links: [["/", "Accueil"], ["/commander", "Créer mon site"], ["/web-ia", "Offres"], ["/diagnostic", "Diagnostic"], ["/projets", "Projets"], ["/automatisation-ia-savoie", "Automatisation IA en Savoie"]],
+    links: [["/", "Accueil"], ["/commander", "Commander"], ["/web-ia", "Offres"], ["/diagnostic", "Diagnostic"], ["/projets", "Projets"], ["/automatisation-ia-savoie", "Automatisation IA en Savoie"]],
     time: "Heure locale",
   },
   en: {
@@ -29,7 +29,7 @@ const T = {
       { q: "Drop by the studio?", label: "By appointment", mail: "Meeting", value: "Bourg-Saint-Maurice" },
     ],
     footer: "Footer",
-    links: [["/", "Home"], ["/commander", "Get a website"], ["/web-ia", "Offers"], ["/diagnostic", "Diagnostic"], ["/projets", "Work"], ["/automatisation-ia-savoie", "AI automation in Savoie"]],
+    links: [["/", "Home"], ["/commander", "Order"], ["/web-ia", "Offers"], ["/diagnostic", "Diagnostic"], ["/projets", "Work"], ["/automatisation-ia-savoie", "AI automation in Savoie"]],
     time: "Local time",
   },
 };

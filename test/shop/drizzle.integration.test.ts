@@ -3,6 +3,7 @@
 //   TEST_DATABASE_URL=postgres://postgres:test@localhost:54329/postgres npm test
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { DEFAULT_AGENDA } from "../../shop/domain/booking.ts";
 import { sql } from "drizzle-orm";
 import { createDb, runMigrations, type Db } from "../../shop/adapters/drizzle/client.ts";
 import { drizzleRepos, drizzleTransactor } from "../../shop/adapters/drizzle/repositories.ts";
@@ -50,8 +51,10 @@ describe("adaptateurs Drizzle (PostgreSQL)", { skip: !url && "TEST_DATABASE_URL 
   after(async () => close?.());
 
   it("les migrations posent les offres et réglages de départ", async () => {
-    const offers = await deps.repos.offers.list({ activeOnly: true });
+    const offers = await deps.repos.offers.list({ activeOnly: true, category: "web" });
     assert.deepEqual(offers.map((o) => o.slug), ["page-de-lancement", "site-vitrine", "sur-mesure"]);
+    const auto = await deps.repos.offers.list({ activeOnly: true, category: "automation" });
+    assert.deepEqual(auto.map((o) => [o.slug, o.priceCents, o.launchPriceCents]), [["mise-en-place", 29000, 20300], ["automatisation", 49000, 34300], ["assistant", 79000, 55300]]);
     assert.equal(offers[1]!.priceCents, 99000);
     assert.deepEqual(offers[1]!.includesEn.length, 4);
     assert.equal(offers[2]!.quoteOnly, true);
@@ -60,7 +63,7 @@ describe("adaptateurs Drizzle (PostgreSQL)", { skip: !url && "TEST_DATABASE_URL 
     assert.ok(offers[0]!.includesFr.includes("Référencement de base inclus"));
     assert.ok(offers[1]!.includesFr.some((l) => l.startsWith("Référencement poussé")));
     assert.ok(offers[2]!.includesEn.includes("Advanced SEO included"));
-    assert.deepEqual(await deps.repos.settings.get(), { depositPct: 30, vatRate: 0, previewDomain: "apercu.alpentic.com", ordersOpen: true, launchEndsOn: "2027-03-31", launchSlots: 10 });
+    assert.deepEqual(await deps.repos.settings.get(), { depositPct: 30, vatRate: 0, previewDomain: "apercu.alpentic.com", ordersOpen: true, launchEndsOn: "2027-03-31", launchSlots: 10, agenda: DEFAULT_AGENDA });
     // Offre de lancement posée par les migrations : 350 € / 690 € / 1 750 €
     assert.deepEqual(offers.map((o) => o.launchPriceCents), [35000, 69000, 175000]);
     assert.match(offers[0]!.launchPerkFr, /fiche Google Business/);
@@ -79,7 +82,7 @@ describe("adaptateurs Drizzle (PostgreSQL)", { skip: !url && "TEST_DATABASE_URL 
     const adminUser = await auth.verifyEmail(deps, /t=([\w-]+)/.exec(verifyLink)![1]!);
     assert.equal(adminUser.role, "admin");
 
-    await admin.updateSettings(deps, adminUser, { depositPct: 30, vatRate: 20, previewDomain: "apercu.alpentic.com", ordersOpen: true, launchEndsOn: null, launchSlots: null });
+    await admin.updateSettings(deps, adminUser, { depositPct: 30, vatRate: 20, previewDomain: "apercu.alpentic.com", ordersOpen: true, launchEndsOn: null, launchSlots: null, agenda: DEFAULT_AGENDA });
     const order = await orders.placeOrder(deps, me, "site-vitrine", { projectName: "Chalet Les Cimes", brief: "", domainMode: "own", domain: "chalet-cimes.fr", acceptTerms: true, waiveWithdrawal: false });
     assert.match(order.number, /^AL-\d{4}-0001$/);
     assert.equal(order.vatRate, 20);
@@ -109,6 +112,21 @@ describe("adaptateurs Drizzle (PostgreSQL)", { skip: !url && "TEST_DATABASE_URL 
     assert.ok(detail.audit.some((a) => a.action === "order.delivered"));
     assert.equal(detail.order.customer.company, "Chalet SAS");
     assert.equal((await admin.listCustomers(deps, adminUser)).find((u) => u.email === "jo@chalet.fr")!.orderCount, 1);
+  });
+
+  it("rendez-vous : un créneau ne peut être réservé qu'une fois, même en même temps", async () => {
+    const user = (await auth.signup(deps, { email: "rdv@x.fr", password: "motdepasse-solide", name: "Rdv", kind: "particulier", locale: "fr" })).user;
+    const startsAt = new Date("2027-01-11T09:00:00Z");
+    const base = { userId: user.id, offerId: null, offerNameFr: null, offerNameEn: null, format: "video" as const, startsAt, durationMin: 30, topic: "", launch: true };
+    const [a, b] = await Promise.all([deps.repos.bookings.create(base), deps.repos.bookings.create(base)]);
+    assert.equal([a, b].filter(Boolean).length, 1, "l'index unique garde une seule réservation");
+    const kept = (a ?? b)!;
+    assert.deepEqual((await deps.repos.bookings.takenBetween(new Date("2027-01-10"), new Date("2027-01-12"))).map((d) => d.toISOString()), [startsAt.toISOString()]);
+    assert.equal(await deps.repos.bookings.countLaunch(), 1);
+    await deps.repos.bookings.setStatus(kept.id, "cancelled");
+    assert.ok(await deps.repos.bookings.create(base), "une fois annulé, le créneau se réserve à nouveau");
+    const full = await deps.repos.bookings.byId(kept.id);
+    assert.equal(full!.customer.email, "rdv@x.fr");
   });
 
   it("une transaction qui échoue n'écrit rien", async () => {

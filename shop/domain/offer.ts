@@ -1,9 +1,13 @@
 import { ShopError } from "./errors.ts";
 import type { Locale } from "./user.ts";
 
+// Site web : commandé et payé en ligne. Automatisation : on commence par un rendez-vous.
+export type OfferCategory = "web" | "automation";
+
 export type Offer = {
   id: string;
   slug: string;
+  category: OfferCategory;
   nameFr: string;
   nameEn: string;
   pitchFr: string;
@@ -57,6 +61,7 @@ export function validateOffer(o: OfferInput): OfferInput {
   }
   return {
     ...o,
+    category: o.category === "automation" ? "automation" : "web",
     slug,
     nameFr,
     nameEn,

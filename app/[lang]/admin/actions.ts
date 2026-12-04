@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import * as admin from "@/shop/application/admin";
 import { sendAdminMessage } from "@/shop/application/messages";
+import { setBookingStatus } from "@/shop/application/bookings";
 import { shop } from "@/shop/container";
 import { parseEur } from "@/shop/domain/money";
 import type { OfferInput } from "@/shop/domain/offer";
@@ -45,6 +46,7 @@ export async function noteAction(id: string, _: FormState, fd: FormData) {
 
 function offerFromForm(fd: FormData): OfferInput {
   return {
+    category: str(fd, "category") === "automation" ? "automation" : "web",
     slug: str(fd, "slug"),
     nameFr: str(fd, "nameFr"),
     nameEn: str(fd, "nameEn"),
@@ -84,6 +86,13 @@ export async function settingsAction(_: FormState, fd: FormData) {
         ordersOpen: fd.get("ordersOpen") === "on",
         launchEndsOn: str(fd, "launchEndsOn").trim() || null,
         launchSlots: str(fd, "launchSlots").trim() === "" ? null : Number(str(fd, "launchSlots")),
+        agenda: {
+          weekly: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [String(d), str(fd, `day${d}`).split(",")])),
+          closedDays: str(fd, "closedDays").split(/[\s,]+/),
+          slotMinutes: Number(str(fd, "slotMinutes")),
+          minNoticeHours: Number(str(fd, "minNoticeHours")),
+          horizonDays: Number(str(fd, "horizonDays")),
+        },
       }),
     "Réglages enregistrés. Ils s'appliquent aux nouvelles commandes.",
     "/admin/reglages",
@@ -92,4 +101,8 @@ export async function settingsAction(_: FormState, fd: FormData) {
 
 export async function adminMessageAction(id: string, _: FormState, fd: FormData) {
   return run((d, me) => sendAdminMessage(d, me, id, str(fd, "body")), "Message envoyé au client par e-mail.", `/admin/commandes/${id}`);
+}
+
+export async function bookingStatusAction(id: string, status: "cancelled" | "done", _: FormState) {
+  return run((d, me) => setBookingStatus(d, me, id, status), status === "done" ? "Rendez-vous marqué comme fait." : "Rendez-vous annulé, le client est prévenu.", "/admin/rendez-vous");
 }

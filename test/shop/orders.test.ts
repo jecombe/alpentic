@@ -1,10 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { DEFAULT_AGENDA } from "../../shop/domain/booking.ts";
 import * as auth from "../../shop/application/auth.ts";
 import * as orders from "../../shop/application/orders.ts";
 import * as admin from "../../shop/application/admin.ts";
 import { handlePaymentEvent } from "../../shop/application/payments.ts";
 import { sendAdminMessage, sendClientMessage } from "../../shop/application/messages.ts";
+import { bookCall, bookingOptions, cancelBookingByClient, myUpcomingBookings, setBookingStatus } from "../../shop/application/bookings.ts";
 import type { OfferInput } from "../../shop/domain/offer.ts";
 import type { PaymentEvent } from "../../shop/domain/payment.ts";
 import { testDeps } from "../../shop/testing/memory.ts";
@@ -12,7 +14,7 @@ import { testDeps } from "../../shop/testing/memory.ts";
 const code = (c: string) => (e: unknown) => (e as { code?: string }).code === c;
 
 const vitrine: OfferInput = {
-  slug: "site-vitrine", nameFr: "Site vitrine", nameEn: "Business website", pitchFr: "", pitchEn: "", includesFr: [], includesEn: [], optionsFr: [], optionsEn: [], launchPriceCents: null, launchPerkFr: "", launchPerkEn: "",
+  slug: "site-vitrine", category: "web", nameFr: "Site vitrine", nameEn: "Business website", pitchFr: "", pitchEn: "", includesFr: [], includesEn: [], optionsFr: [], optionsEn: [], launchPriceCents: null, launchPerkFr: "", launchPerkEn: "",
   priceCents: 99000, quoteOnly: false, depositPct: null, hostingMonthlyCents: 2900, active: true, position: 1,
 };
 const surMesure: OfferInput = { ...vitrine, slug: "sur-mesure", nameFr: "Sur mesure", nameEn: "Custom", priceCents: 250000, quoteOnly: true, position: 2, optionsFr: ["Automatisation IA"], optionsEn: ["AI automation"] };
@@ -139,7 +141,7 @@ describe("commande d'un site à prix fixe", () => {
     await assert.rejects(orders.placeOrder(t.deps, t.client, "ancienne", request), code("offer_unavailable"));
     await assert.rejects(orders.placeOrder(t.deps, t.client, "inexistante", request), code("offer_unavailable"));
     await assert.rejects(orders.placeOrder(t.deps, t.client, "site-vitrine", { ...request, acceptTerms: false }), code("terms_required"));
-    await t.deps.repos.settings.save({ ...(await t.deps.repos.settings.get()), ordersOpen: false, launchEndsOn: null, launchSlots: null });
+    await t.deps.repos.settings.save({ ...(await t.deps.repos.settings.get()), ordersOpen: false, launchEndsOn: null, launchSlots: null, agenda: DEFAULT_AGENDA });
     await assert.rejects(orders.placeOrder(t.deps, t.client, "site-vitrine", request), code("orders_closed"));
     assert.equal(t.mem.state.orders.length, 0);
   });
@@ -224,7 +226,7 @@ describe("offre de lancement", () => {
     const t = await setup();
     const offer = (await t.deps.repos.offers.bySlug("site-vitrine"))!;
     await admin.updateOffer(t.deps, t.me, offer.id, { ...vitrine, launchPriceCents: 69000, launchPerkFr: "Bonus", launchPerkEn: "" });
-    await admin.updateSettings(t.deps, t.me, { depositPct: 30, vatRate: 0, previewDomain: "apercu.alpentic.com", ordersOpen: true, launchEndsOn: "2027-03-31", launchSlots: slots });
+    await admin.updateSettings(t.deps, t.me, { depositPct: 30, vatRate: 0, previewDomain: "apercu.alpentic.com", ordersOpen: true, launchEndsOn: "2027-03-31", launchSlots: slots, agenda: DEFAULT_AGENDA });
     return t;
   }
 
@@ -256,6 +258,83 @@ describe("offre de lancement", () => {
     t.clock.t = new Date("2027-04-01T08:00:00Z");
     const o = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
     assert.deepEqual([o.priceCents, o.launch], [99000, false]);
+  });
+});
+
+describe("rendez-vous (automatisations)", () => {
+  const automation: OfferInput = { ...vitrine, slug: "automatisation", category: "automation", nameFr: "Automatisation", nameEn: "Automation", priceCents: 49000, launchPriceCents: 34300, quoteOnly: true, position: 10 };
+
+  async function withAgenda(launchSlots: number | null = null) {
+    const t = await setup();
+    await t.deps.repos.offers.create(automation);
+    await admin.updateSettings(t.deps, t.me, { depositPct: 30, vatRate: 0, previewDomain: "apercu.alpentic.com", ordersOpen: true, launchEndsOn: launchSlots === null ? null : "2027-03-31", launchSlots, agenda: DEFAULT_AGENDA });
+    t.mailer.sent.length = 0;
+    return t;
+  }
+
+  it("réserve un créneau libre : confirmation au client avec lien d'agenda, alerte à Jérémy, créneau retiré", async () => {
+    const t = await withAgenda();
+    const opts = await bookingOptions(t.deps);
+    assert.deepEqual(opts.offers.map((o) => o.slug), ["automatisation"], "seules les automatisations se réservent");
+    const slot = opts.slots[0]!;
+    const b = await bookCall(t.deps, t.client, { offerSlug: "automatisation", format: "video", startsAt: slot.startsAt.toISOString(), topic: "Nos devis" });
+    assert.equal(b.offerNameFr, "Automatisation");
+    assert.equal(b.durationMin, 30);
+    const confirm = t.mailer.to("jo@chalet.fr")[0]!;
+    assert.match(confirm.subject, /Rendez-vous confirmé/);
+    assert.match(confirm.text, /calendar\.google\.com/);
+    assert.match(confirm.text, /visio/);
+    const alert = t.mailer.to("jeremy@alpentic.test")[0]!;
+    assert.match(alert.text, /Nos devis/);
+    assert.equal(alert.replyTo, "jo@chalet.fr");
+    assert.ok(!(await bookingOptions(t.deps)).slots.some((s) => s.startsAt.getTime() === slot.startsAt.getTime()));
+    assert.equal((await myUpcomingBookings(t.deps, t.client)).length, 1);
+  });
+
+  it("refuse un créneau déjà pris, hors des disponibilités, ou trop proche", async () => {
+    const t = await withAgenda();
+    const slot = (await bookingOptions(t.deps)).slots[0]!;
+    await bookCall(t.deps, t.client, { offerSlug: null, format: "phone", startsAt: slot.startsAt.toISOString(), topic: "" });
+    await assert.rejects(bookCall(t.deps, t.client, { offerSlug: null, format: "phone", startsAt: slot.startsAt.toISOString(), topic: "" }), code("slot_unavailable"));
+    await assert.rejects(bookCall(t.deps, t.client, { offerSlug: null, format: "phone", startsAt: "2026-12-07T02:00:00Z", topic: "" }), code("slot_unavailable"), "3 h du matin");
+    await assert.rejects(bookCall(t.deps, t.client, { offerSlug: null, format: "phone", startsAt: "2026-12-04T13:00:00Z", topic: "" }), code("slot_unavailable"), "moins de 24 h");
+    await assert.rejects(bookCall(t.deps, t.client, { offerSlug: null, format: "phone", startsAt: "pas une date", topic: "" }), code("slot_unavailable"));
+  });
+
+  it("un sujet qui n'est pas une automatisation est ignoré ; une automatisation ne se commande pas en ligne", async () => {
+    const t = await withAgenda();
+    const slot = (await bookingOptions(t.deps)).slots[0]!;
+    const b = await bookCall(t.deps, t.client, { offerSlug: "site-vitrine", format: "phone", startsAt: slot.startsAt.toISOString(), topic: "" });
+    assert.equal(b.offerId, null);
+    await assert.rejects(orders.placeOrder(t.deps, t.client, "automatisation", request), code("offer_unavailable"));
+  });
+
+  it("annulation : par le client (le créneau se libère) ou par Jérémy (le client est prévenu)", async () => {
+    const t = await withAgenda();
+    const [s1, s2] = (await bookingOptions(t.deps)).slots;
+    const a = await bookCall(t.deps, t.client, { offerSlug: null, format: "phone", startsAt: s1!.startsAt.toISOString(), topic: "" });
+    await cancelBookingByClient(t.deps, t.client, a.id);
+    assert.ok((await bookingOptions(t.deps)).slots.some((s) => s.startsAt.getTime() === s1!.startsAt.getTime()), "créneau libéré");
+    await assert.rejects(cancelBookingByClient(t.deps, t.client, a.id), code("invalid_transition"));
+    const b = await bookCall(t.deps, t.client, { offerSlug: null, format: "phone", startsAt: s2!.startsAt.toISOString(), topic: "" });
+    await assert.rejects(setBookingStatus(t.deps, t.client, b.id, "cancelled"), code("forbidden"));
+    await setBookingStatus(t.deps, t.me, b.id, "cancelled");
+    assert.match(t.mailer.to("jo@chalet.fr").at(-1)!.subject, /Rendez-vous annulé/);
+  });
+
+  it("les places de l'offre de lancement sont partagées entre sites et rendez-vous", async () => {
+    const t = await withAgenda(2);
+    const offer = (await t.deps.repos.offers.bySlug("site-vitrine"))!;
+    await admin.updateOffer(t.deps, t.me, offer.id, { ...vitrine, launchPriceCents: 69000 });
+    const slot = (await bookingOptions(t.deps)).slots[0]!;
+    const b = await bookCall(t.deps, t.client, { offerSlug: "automatisation", format: "phone", startsAt: slot.startsAt.toISOString(), topic: "" });
+    assert.equal(b.launch, true);
+    assert.match(t.mailer.to("jo@chalet.fr")[0]!.text, /offre de lancement/);
+    const o1 = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    const o2 = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    assert.deepEqual([o1.launch, o2.launch], [true, false], "2 places : un rendez-vous + une commande");
+    const auto = await orders.catalog(t.deps, "automation");
+    assert.equal(auto.launch.active, false);
   });
 });
 
@@ -355,7 +434,7 @@ describe("admin", () => {
       () => admin.listOffers(t.deps, null),
       () => admin.getSettings(t.deps, t.client),
       () => admin.listCustomers(t.deps, t.client),
-      () => admin.updateSettings(t.deps, t.client, { depositPct: 50, vatRate: 0, previewDomain: "a.b", ordersOpen: true, launchEndsOn: null, launchSlots: null }),
+      () => admin.updateSettings(t.deps, t.client, { depositPct: 50, vatRate: 0, previewDomain: "a.b", ordersOpen: true, launchEndsOn: null, launchSlots: null, agenda: DEFAULT_AGENDA }),
     ]) {
       await assert.rejects(call());
     }
@@ -364,7 +443,7 @@ describe("admin", () => {
   it("change l'acompte par défaut, appliqué aux nouvelles commandes seulement", async () => {
     const t = await setup();
     const before = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
-    await admin.updateSettings(t.deps, t.me, { depositPct: 20, vatRate: 20, previewDomain: "apercu.alpentic.com", ordersOpen: true, launchEndsOn: null, launchSlots: null });
+    await admin.updateSettings(t.deps, t.me, { depositPct: 20, vatRate: 20, previewDomain: "apercu.alpentic.com", ordersOpen: true, launchEndsOn: null, launchSlots: null, agenda: DEFAULT_AGENDA });
     const after = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
     assert.equal(before.depositPct, 30);
     assert.equal(before.vatRate, 0);

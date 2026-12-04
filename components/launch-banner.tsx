@@ -15,6 +15,8 @@ const T = {
     usual: "tarif habituel",
     from: "dès",
     cta: "En profiter",
+    auto: (pct: number) => `Automatisations : −${pct} % sur le devis`,
+    book: "Réserver un appel",
     note: "Pour mes premiers clients, en échange d'un avis Google et du droit de montrer le site dans mes projets.",
   },
   en: {
@@ -24,21 +26,26 @@ const T = {
     usual: "usual price",
     from: "from",
     cta: "Claim it",
+    auto: (pct: number) => `Automations: −${pct}% on the quote`,
+    book: "Book a call",
     note: "For my first clients, in exchange for a Google review and permission to show the website in my portfolio.",
   },
 };
 
 // `compact` : seulement le badge, les places, la date et la contrepartie (les prix sont déjà sur la page)
 export async function LaunchBanner({ locale, tone = "light", compact = false }: { locale: Locale; tone?: "light" | "dark"; compact?: boolean }) {
-  let data;
+  let data, auto;
   try {
-    data = await catalog(await pageDeps());
+    const d = await pageDeps();
+    [data, auto] = await Promise.all([catalog(d, "web"), catalog(d, "automation")]);
   } catch {
     return null; // base indisponible : on n'affiche rien plutôt qu'une erreur
   }
   const offers = data.offers.filter((o) => o.launch);
   if (!data.launch.active || !offers.length || !data.ordersOpen) return null;
   const t = T[locale];
+  // Réduction des automatisations, en pourcentage (même pour toutes : on affiche la plus forte)
+  const autoPct = Math.max(0, ...(auto?.offers ?? []).filter((o) => o.launch).map((o) => Math.round((1 - o.totalCents / o.normalTotalCents) * 100)));
   const date = data.launch.endsOn
     ? new Date(`${data.launch.endsOn}T12:00:00`).toLocaleDateString(locale === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "long", year: "numeric" })
     : null;
@@ -55,26 +62,36 @@ export async function LaunchBanner({ locale, tone = "light", compact = false }: 
         <p className="mt-3 max-w-2xl text-[0.9rem] text-chalk/75">{t.note}</p>
       ) : (
         <>
-      <ul className="mt-5 grid gap-x-6 gap-y-3 sm:grid-cols-3">
-        {offers.map((o) => (
-          <li key={o.id}>
-            <p className="text-[0.95rem] text-chalk/80">{locale === "en" ? o.nameEn : o.nameFr}</p>
-            <p className="mt-1 tabular-nums">
-              {o.quoteOnly && <span className="t-label mr-1.5 text-chalk/60">{t.from}</span>}
-              <span className="font-serif text-[1.9rem] leading-none text-signal">{formatEur(o.totalCents, locale)}</span>
+          <ul className="mt-5 grid gap-x-6 gap-y-3 sm:grid-cols-3">
+            {offers.map((o) => (
+              <li key={o.id}>
+                <Link href={`${lp(locale, "/commander")}?offre=${o.slug}`} className="group block">
+                  <p className="text-[0.95rem] text-chalk/80 underline-offset-4 group-hover:underline">{locale === "en" ? o.nameEn : o.nameFr}</p>
+                  <p className="mt-1 tabular-nums">
+                    {o.quoteOnly && <span className="t-label mr-1.5 text-chalk/60">{t.from}</span>}
+                    <span className="font-serif text-[1.9rem] leading-none text-signal">{formatEur(o.totalCents, locale)}</span>
+                  </p>
+                  <p className="t-label mt-1 text-chalk/55">
+                    {t.usual} {formatEur(o.normalTotalCents, locale)}
+                  </p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {autoPct > 0 && (
+            <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[0.95rem]">
+              <span className="text-signal">{t.auto(autoPct)}</span>
+              <Link href={`${lp(locale, "/commander/rendez-vous")}`} className="link-u text-chalk/85">
+                {t.book}
+              </Link>
             </p>
-            <p className="t-label mt-1 text-chalk/55">
-              {t.usual} {formatEur(o.normalTotalCents, locale)}
-            </p>
-          </li>
-        ))}
-      </ul>
-      <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-chalk/15 pt-4">
-        <Link href={lp(locale, "/commander")} className="btn-amber">
-          {t.cta}
-        </Link>
-        <p className="max-w-md text-[0.85rem] text-chalk/65">{t.note}</p>
-      </div>
+          )}
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-chalk/15 pt-4">
+            <Link href={lp(locale, "/commander")} className="btn-amber">
+              {t.cta}
+            </Link>
+            <p className="max-w-md text-[0.85rem] text-chalk/65">{t.note}</p>
+          </div>
         </>
       )}
     </aside>

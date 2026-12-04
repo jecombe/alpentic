@@ -22,6 +22,7 @@ export default async function AdminLayout({ children, params }: LayoutProps<"/[l
         <nav aria-label="Admin" className="mt-4 flex flex-wrap gap-1 border-b border-rule pb-3 text-[0.95rem]">
           {[
             ["/admin", "Commandes"],
+            ["/admin/rendez-vous", "Rendez-vous"],
             ["/admin/offres", "Offres et prix"],
             ["/admin/clients", "Clients"],
             ["/admin/reglages", "Réglages"],

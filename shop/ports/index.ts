@@ -1,5 +1,6 @@
 // Ports : ce dont les cas d'usage ont besoin, sans dire comment c'est fait.
 // Implémentations réelles dans shop/adapters, faux en mémoire dans shop/testing.
+import type { Booking, BookingStatus } from "../domain/booking.ts";
 import type { MessageAuthor, OrderMessage } from "../domain/message.ts";
 import type { Offer, OfferInput } from "../domain/offer.ts";
 import type { DomainMode, Order, OrderStatus, PaymentKind } from "../domain/order.ts";
@@ -40,7 +41,7 @@ export interface EmailTokenRepository {
 }
 
 export interface OfferRepository {
-  list(opts?: { activeOnly?: boolean }): Promise<Offer[]>;
+  list(opts?: { activeOnly?: boolean; category?: Offer["category"] }): Promise<Offer[]>;
   byId(id: string): Promise<Offer | null>;
   bySlug(slug: string): Promise<Offer | null>;
   create(o: OfferInput): Promise<Offer | null>; // null si le slug existe
@@ -73,6 +74,22 @@ export interface PaymentRepository {
   // Dernier paiement en attente pour cette étape (pour réutiliser une page de paiement encore ouverte)
   openFor(orderId: string, kind: PaymentKind): Promise<Payment | null>;
   update(id: string, patch: Partial<Pick<Payment, "status" | "providerPaymentId" | "providerInvoiceId" | "paidAt">>): Promise<void>;
+}
+
+export type NewBooking = Omit<Booking, "id" | "createdAt" | "status">;
+export type BookingWithCustomer = Booking & { customer: Pick<User, "id" | "email" | "name" | "company" | "phone" | "locale"> };
+
+export interface BookingRepository {
+  // null si le créneau vient d'être pris (deux réservations simultanées)
+  create(b: NewBooking): Promise<Booking | null>;
+  byId(id: string): Promise<BookingWithCustomer | null>;
+  listByUser(userId: string): Promise<Booking[]>;
+  // Rendez-vous à venir (et ceux du jour), pour l'admin
+  listFrom(from: Date): Promise<BookingWithCustomer[]>;
+  // Débuts des créneaux déjà réservés dans l'intervalle
+  takenBetween(from: Date, to: Date): Promise<Date[]>;
+  setStatus(id: string, status: BookingStatus): Promise<void>;
+  countLaunch(): Promise<number>;
 }
 
 export interface MessageRepository {
@@ -111,6 +128,7 @@ export type Repos = {
   orders: OrderRepository;
   payments: PaymentRepository;
   messages: MessageRepository;
+  bookings: BookingRepository;
   settings: SettingsRepository;
   jobs: JobQueue;
   audit: AuditLog;

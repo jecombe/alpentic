@@ -3,6 +3,7 @@
 import { DEFAULT_SETTINGS, type Settings } from "../domain/settings.ts";
 import type { Offer } from "../domain/offer.ts";
 import type { Order } from "../domain/order.ts";
+import type { Booking } from "../domain/booking.ts";
 import type { OrderMessage } from "../domain/message.ts";
 import type { Payment } from "../domain/payment.ts";
 import type { User } from "../domain/user.ts";
@@ -31,6 +32,7 @@ type State = {
   orders: Order[];
   payments: Payment[];
   messages: OrderMessage[];
+  bookings: Booking[];
   settings: Settings;
   jobs: { kind: JobKind; orderId: string | null; payload: Record<string, unknown> }[];
   audit: (AuditEntry & { at: Date })[];
@@ -47,7 +49,8 @@ const emptyState = (): State => ({
   orders: [],
   payments: [],
   messages: [],
-  settings: { ...DEFAULT_SETTINGS },
+  bookings: [],
+  settings: structuredClone(DEFAULT_SETTINGS),
   jobs: [],
   audit: [],
   events: [],
@@ -126,7 +129,7 @@ export function memoryRepos(clock: Clock): { repos: Repos; state: State; tx: Dep
     },
     offers: {
       async list(opts) {
-        return structuredClone(s.offers.filter((o) => !opts?.activeOnly || o.active).sort((a, b) => a.position - b.position));
+        return structuredClone(s.offers.filter((o) => (!opts?.activeOnly || o.active) && (!opts?.category || o.category === opts.category)).sort((a, b) => a.position - b.position));
       },
       async byId(oid) {
         return structuredClone(s.offers.find((o) => o.id === oid) ?? null);
@@ -202,6 +205,37 @@ export function memoryRepos(clock: Clock): { repos: Repos; state: State; tx: Dep
         Object.assign(s.payments.find((p) => p.id === pid)!, patch);
       },
     },
+    bookings: {
+      async create(b) {
+        // Comme l'index unique en base : un créneau réservé ne peut l'être une deuxième fois
+        if (s.bookings.some((x) => x.status === "booked" && x.startsAt.getTime() === b.startsAt.getTime())) return null;
+        const booking: Booking = { ...b, id: id(), status: "booked", createdAt: clock.now() };
+        s.bookings.push(booking);
+        return structuredClone(booking);
+      },
+      async byId(bid) {
+        const b = s.bookings.find((x) => x.id === bid);
+        if (!b) return null;
+        const u = s.users.find((x) => x.id === b.userId)!;
+        return structuredClone({ ...b, customer: { id: u.id, email: u.email, name: u.name, company: u.company, phone: u.phone, locale: u.locale } });
+      },
+      async listByUser(userId) {
+        return structuredClone(s.bookings.filter((b) => b.userId === userId).sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime()));
+      },
+      async listFrom(from) {
+        const list = s.bookings.filter((b) => b.startsAt > from).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+        return Promise.all(list.map((b) => repos.bookings.byId(b.id))) as never;
+      },
+      async takenBetween(from, to) {
+        return s.bookings.filter((b) => b.status === "booked" && b.startsAt.getTime() > from.getTime() - 864e5 && b.startsAt < to).map((b) => new Date(b.startsAt));
+      },
+      async setStatus(bid, status) {
+        s.bookings.find((x) => x.id === bid)!.status = status;
+      },
+      async countLaunch() {
+        return s.bookings.filter((b) => b.launch && b.status !== "cancelled").length;
+      },
+    },
     messages: {
       async add(orderId, author, body) {
         const m: OrderMessage = { id: id(), orderId, author, body, createdAt: clock.now() };
@@ -214,7 +248,7 @@ export function memoryRepos(clock: Clock): { repos: Repos; state: State; tx: Dep
     },
     settings: {
       async get() {
-        return { ...s.settings };
+        return structuredClone(s.settings);
       },
       async save(v) {
         s.settings = { ...v };

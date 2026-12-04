@@ -1,6 +1,7 @@
 // Adaptateurs Drizzle : implémentent les ports de shop/ports sur PostgreSQL.
 // Les identifiants sont des nombres en base et des chaînes dans le domaine.
 import { and, asc, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import type { Booking } from "../../domain/booking.ts";
 import type { Offer, OfferInput } from "../../domain/offer.ts";
 import type { Order } from "../../domain/order.ts";
 import type { Payment } from "../../domain/payment.ts";
@@ -30,6 +31,10 @@ const toWithCustomer = (r: { o: OrderRow; c: { id: number; email: string; name: 
   ...toOrder(r.o),
   customer: { ...r.c, id: String(r.c.id) },
 });
+
+type BookingRow = typeof t.bookings.$inferSelect;
+const toBooking = (r: BookingRow): Booking => ({ ...r, id: String(r.id), userId: String(r.userId), offerId: r.offerId === null ? null : String(r.offerId) });
+const bookingCustomer = { id: t.users.id, email: t.users.email, name: t.users.name, company: t.users.company, phone: t.users.phone, locale: t.users.locale };
 
 const isUniqueViolation = (e: unknown) => {
   const err = e as { code?: string; cause?: { code?: string } };
@@ -120,7 +125,7 @@ export function drizzleRepos(db: Executor): Repos {
         const rows = await db
           .select()
           .from(t.offers)
-          .where(opts?.activeOnly ? eq(t.offers.active, true) : undefined)
+          .where(and(opts?.activeOnly ? eq(t.offers.active, true) : undefined, opts?.category ? eq(t.offers.category, opts.category) : undefined))
           .orderBy(asc(t.offers.position), asc(t.offers.id));
         return rows.map(toOffer);
       },
@@ -231,6 +236,55 @@ export function drizzleRepos(db: Executor): Repos {
       },
       async update(id, patch) {
         await db.update(t.payments).set(patch).where(eq(t.payments.id, Number(id)));
+      },
+    },
+
+    bookings: {
+      async create(b) {
+        try {
+          const [row] = await db
+            .insert(t.bookings)
+            .values({ ...b, userId: Number(b.userId), offerId: b.offerId === null ? null : Number(b.offerId) })
+            .returning();
+          return toBooking(row!);
+        } catch (e) {
+          // Index unique : le créneau vient d'être pris par quelqu'un d'autre
+          if (isUniqueViolation(e)) return null;
+          throw e;
+        }
+      },
+      async byId(id) {
+        const n = num(id);
+        if (n === null) return null;
+        const [row] = await db.select({ b: t.bookings, c: bookingCustomer }).from(t.bookings).innerJoin(t.users, eq(t.users.id, t.bookings.userId)).where(eq(t.bookings.id, n));
+        return row ? { ...toBooking(row.b), customer: { ...row.c, id: String(row.c.id) } } : null;
+      },
+      async listByUser(userId) {
+        const rows = await db.select().from(t.bookings).where(eq(t.bookings.userId, Number(userId))).orderBy(desc(t.bookings.startsAt));
+        return rows.map(toBooking);
+      },
+      async listFrom(from) {
+        const rows = await db
+          .select({ b: t.bookings, c: bookingCustomer })
+          .from(t.bookings)
+          .innerJoin(t.users, eq(t.users.id, t.bookings.userId))
+          .where(gt(t.bookings.startsAt, from))
+          .orderBy(asc(t.bookings.startsAt));
+        return rows.map((r) => ({ ...toBooking(r.b), customer: { ...r.c, id: String(r.c.id) } }));
+      },
+      async takenBetween(from, to) {
+        const rows = await db
+          .select({ s: t.bookings.startsAt })
+          .from(t.bookings)
+          .where(and(eq(t.bookings.status, "booked"), gt(t.bookings.startsAt, new Date(from.getTime() - 864e5)), sql`${t.bookings.startsAt} < ${to.toISOString()}::timestamptz`));
+        return rows.map((r) => r.s);
+      },
+      async setStatus(id, status) {
+        await db.update(t.bookings).set({ status }).where(eq(t.bookings.id, Number(id)));
+      },
+      async countLaunch() {
+        const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(t.bookings).where(and(eq(t.bookings.launch, true), sql`${t.bookings.status} <> 'cancelled'`));
+        return r!.n;
       },
     },
 

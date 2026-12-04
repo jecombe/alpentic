@@ -5,6 +5,8 @@ import * as auth from "@/shop/application/auth";
 import * as orders from "@/shop/application/orders";
 import { updateProfile } from "@/shop/application/profile";
 import { sendClientMessage } from "@/shop/application/messages";
+import { bookCall, cancelBookingByClient } from "@/shop/application/bookings";
+import type { BookingFormat } from "@/shop/domain/booking";
 import { revalidatePath } from "next/cache";
 import { shop } from "@/shop/container";
 import type { DomainMode } from "@/shop/domain/order";
@@ -140,4 +142,32 @@ export async function orderMessageAction(l: Locale, orderId: string, _: FormStat
   if (!r.ok) return r.state;
   revalidatePath(lp(l, `/compte/commandes/${orderId}`));
   return { ok: shopText(l).order.talkSent, at: Date.now() };
+}
+
+// Rendez-vous d'un premier appel (automatisations)
+export async function bookCallAction(l: Locale, _: FormState, fd: FormData): Promise<FormState> {
+  const r = await attempt(l, async () => {
+    const d = await shop();
+    const user = auth.requireUser(await getUser());
+    const phone = str(fd, "phone").trim();
+    if (phone && phone !== user.phone) {
+      await updateProfile(d, user, { name: user.name, kind: user.kind, company: user.company, siret: user.siret, vatNumber: user.vatNumber, phone, address: user.address, locale: user.locale });
+      user.phone = phone;
+    }
+    return bookCall(d, user, {
+      offerSlug: str(fd, "offerSlug"),
+      format: str(fd, "format") as BookingFormat,
+      startsAt: str(fd, "startsAt"),
+      topic: str(fd, "topic"),
+    });
+  });
+  if (!r.ok) return r.state;
+  redirect(`${lp(l, "/compte")}?rdv=1`);
+}
+
+export async function cancelBookingAction(l: Locale, id: string, _: FormState): Promise<FormState> {
+  const r = await attempt(l, async () => cancelBookingByClient(await shop(), auth.requireUser(await getUser()), id));
+  if (!r.ok) return r.state;
+  revalidatePath(lp(l, "/compte"));
+  return { ok: shopText(l).book.status.cancelled, at: Date.now() };
 }

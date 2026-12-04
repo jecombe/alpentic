@@ -5,6 +5,7 @@ import { catalog, type CatalogEntry } from "@/shop/application/orders";
 import { formatEur } from "@/shop/domain/money";
 import { SiteTimeline } from "@/components/diagrams";
 import { LaunchBanner } from "@/components/launch-banner";
+import { OfferPanel, OfferSwitcher, OfferTabsProvider } from "@/components/offer-tabs";
 import { AccountHeader, Loading, Notice } from "@/components/shop/account-header";
 import { Check, Field, Radio, TextArea } from "@/components/shop/fields";
 import { ActionForm } from "@/components/shop/form";
@@ -39,7 +40,8 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
 async function Content({ l, searchParams }: { l: Locale; searchParams: PageProps<"/[lang]/commander">["searchParams"] }) {
   const t = shopText(l);
   const p = t.place;
-  const [user, cat, sp] = await Promise.all([getUser(), pageDeps().then(catalog), searchParams]);
+  const d = await pageDeps();
+  const [user, cat, auto, sp] = await Promise.all([getUser(), catalog(d, "web"), catalog(d, "automation"), searchParams]);
   const chosen = cat.offers.find((o) => o.slug === sp.offre);
 
   return (
@@ -52,17 +54,38 @@ async function Content({ l, searchParams }: { l: Locale; searchParams: PageProps
           <div className="mb-[var(--gutter)]">
             <LaunchBanner locale={l} compact />
           </div>
-          <ul className="grid gap-[var(--gutter)] md:grid-cols-3">
-            {cat.offers.map((o) => (
-              <li key={o.id}>
-                <OfferCard o={o} l={l} vat={cat.vatRate} href={cat.ordersOpen ? `${lp(l, "/commander")}?offre=${o.slug}` : null} />
-              </li>
-            ))}
-          </ul>
-          <section className="mt-16 border-t border-rule pt-4">
-            <h2 className="t-label text-muted">{p.howTitle}</h2>
-            <SiteTimeline locale={l} depositPct={cat.depositPct} className="mt-6" />
-          </section>
+          {/* Le même choix que sur la page Offres : une automatisation ou un site web */}
+          <OfferTabsProvider>
+            <OfferSwitcher counts={{ ia: auto.offers.length, web: cat.offers.length }} labels={t.book.tabs} question={t.book.switchQuestion} />
+            <OfferPanel id="ia">
+              <ul className="mt-10 grid gap-[var(--gutter)] md:grid-cols-3">
+                {auto.offers.map((o) => (
+                  <li key={o.id}>
+                    <OfferCard o={o} l={l} vat={cat.vatRate} href={cat.ordersOpen ? `${lp(l, "/commander/rendez-vous")}?offre=${o.slug}` : null} cta={t.book.start} />
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-[var(--gutter)] flex flex-wrap items-center justify-between gap-4 rounded-[6px] border border-rule px-6 py-5">
+                <p className="max-w-xl">{t.book.discovery}</p>
+                <Link href={lp(l, "/commander/rendez-vous")} className="btn-amber">
+                  {t.book.start}
+                </Link>
+              </div>
+            </OfferPanel>
+            <OfferPanel id="web">
+              <ul className="mt-10 grid gap-[var(--gutter)] md:grid-cols-3">
+                {cat.offers.map((o) => (
+                  <li key={o.id}>
+                    <OfferCard o={o} l={l} vat={cat.vatRate} href={cat.ordersOpen ? `${lp(l, "/commander")}?offre=${o.slug}` : null} />
+                  </li>
+                ))}
+              </ul>
+              <section className="mt-16 border-t border-rule pt-4">
+                <h2 className="t-label text-muted">{p.howTitle}</h2>
+                <SiteTimeline locale={l} depositPct={cat.depositPct} className="mt-6" />
+              </section>
+            </OfferPanel>
+          </OfferTabsProvider>
         </>
       ) : (
         <div className="grid gap-x-[var(--gutter)] gap-y-10 md:grid-cols-12">
@@ -150,7 +173,7 @@ async function Content({ l, searchParams }: { l: Locale; searchParams: PageProps
   );
 }
 
-function OfferCard({ o, l, vat, href }: { o: CatalogEntry; l: Locale; vat: number; href: string | null }) {
+function OfferCard({ o, l, vat, href, cta }: { o: CatalogEntry; l: Locale; vat: number; href: string | null; cta?: string }) {
   const p = shopText(l).place;
   const name = l === "en" ? o.nameEn : o.nameFr;
   const body = (
@@ -185,7 +208,7 @@ function OfferCard({ o, l, vat, href }: { o: CatalogEntry; l: Locale; vat: numbe
       </ul>
       {href && (
         <span className="mt-auto pt-6">
-          <span className="inline-flex min-h-11 items-center rounded-full bg-ink px-5 text-[0.95rem] font-medium text-chalk transition-colors group-hover:bg-signal group-hover:text-ink">{p.choose}</span>
+          <span className="inline-flex min-h-11 items-center rounded-full bg-ink px-5 text-[0.95rem] font-medium text-chalk transition-colors group-hover:bg-signal group-hover:text-ink">{cta ?? p.choose}</span>
         </span>
       )}
     </>

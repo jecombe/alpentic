@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { DEFAULT_AGENDA, freeSlots, parisToUtc, validateAgenda } from "../../shop/domain/booking.ts";
 import { formatEur, parseEur, split, withVat } from "../../shop/domain/money.ts";
 import {
   amountDue,
@@ -129,14 +130,14 @@ describe("utilisateurs, réglages, offres", () => {
   });
 
   it("borne les réglages", () => {
-    assert.throws(() => validateSettings({ depositPct: 0, vatRate: 0, previewDomain: "a.b", ordersOpen: true, launchEndsOn: null, launchSlots: null }), code("invalid_deposit"));
-    assert.throws(() => validateSettings({ depositPct: 30, vatRate: -1, previewDomain: "a.b", ordersOpen: true, launchEndsOn: null, launchSlots: null }), code("invalid_vat"));
-    assert.throws(() => validateSettings({ depositPct: 30, vatRate: 20, previewDomain: "nope", ordersOpen: true, launchEndsOn: null, launchSlots: null }), code("invalid_preview_domain"));
-    assert.equal(validateSettings({ depositPct: 20, vatRate: 20, previewDomain: " Apercu.Alpentic.com ", ordersOpen: false, launchEndsOn: null, launchSlots: null }).previewDomain, "apercu.alpentic.com");
+    assert.throws(() => validateSettings({ depositPct: 0, vatRate: 0, previewDomain: "a.b", ordersOpen: true, launchEndsOn: null, launchSlots: null, agenda: DEFAULT_AGENDA }), code("invalid_deposit"));
+    assert.throws(() => validateSettings({ depositPct: 30, vatRate: -1, previewDomain: "a.b", ordersOpen: true, launchEndsOn: null, launchSlots: null, agenda: DEFAULT_AGENDA }), code("invalid_vat"));
+    assert.throws(() => validateSettings({ depositPct: 30, vatRate: 20, previewDomain: "nope", ordersOpen: true, launchEndsOn: null, launchSlots: null, agenda: DEFAULT_AGENDA }), code("invalid_preview_domain"));
+    assert.equal(validateSettings({ depositPct: 20, vatRate: 20, previewDomain: " Apercu.Alpentic.com ", ordersOpen: false, launchEndsOn: null, launchSlots: null, agenda: DEFAULT_AGENDA }).previewDomain, "apercu.alpentic.com");
   });
 
   it("valide une offre", () => {
-    const o = { slug: "site-vitrine", nameFr: "Site", nameEn: "", pitchFr: "", pitchEn: "", includesFr: [" a ", ""], includesEn: [], optionsFr: [], optionsEn: [], launchPriceCents: null, launchPerkFr: "", launchPerkEn: "", priceCents: 99000, quoteOnly: false, depositPct: null, hostingMonthlyCents: 2900, active: true, position: 1 };
+    const o = { slug: "site-vitrine", category: "web" as const, nameFr: "Site", nameEn: "", pitchFr: "", pitchEn: "", includesFr: [" a ", ""], includesEn: [], optionsFr: [], optionsEn: [], launchPriceCents: null, launchPerkFr: "", launchPerkEn: "", priceCents: 99000, quoteOnly: false, depositPct: null, hostingMonthlyCents: 2900, active: true, position: 1 };
     const v = validateOffer(o);
     assert.equal(v.nameEn, "Site");
     assert.deepEqual(v.includesFr, ["a"]);
@@ -151,7 +152,7 @@ describe("utilisateurs, réglages, offres", () => {
 });
 
 describe("offre de lancement", () => {
-  const s = { launchEndsOn: "2027-03-31", launchSlots: 10 };
+  const s = { launchEndsOn: "2027-03-31", launchSlots: 10, agenda: DEFAULT_AGENDA };
   const winter = new Date("2027-03-31T22:30:00Z"); // 23 h 30 à Paris, dernier jour
   it("court jusqu'à la fin du dernier jour, heure de Paris, et tant qu'il reste des places", () => {
     assert.deepEqual(launchState(s, new Date("2026-12-04T10:00:00Z"), 3), { active: true, remaining: 7, endsOn: "2027-03-31" });
@@ -169,11 +170,43 @@ describe("offre de lancement", () => {
     assert.deepEqual(priceNow({ priceCents: 49000, launchPriceCents: null }, on), { cents: 49000, launch: false });
   });
   it("refuse un prix de lancement supérieur au prix normal et des réglages invalides", () => {
-    const base = { slug: "x", nameFr: "X", nameEn: "", pitchFr: "", pitchEn: "", includesFr: [], includesEn: [], optionsFr: [], optionsEn: [], launchPriceCents: 50000, launchPerkFr: "", launchPerkEn: "", priceCents: 49000, quoteOnly: false, depositPct: null, hostingMonthlyCents: 0, active: true, position: 1 };
+    const base = { slug: "x", category: "web" as const, nameFr: "X", nameEn: "", pitchFr: "", pitchEn: "", includesFr: [], includesEn: [], optionsFr: [], optionsEn: [], launchPriceCents: 50000, launchPerkFr: "", launchPerkEn: "", priceCents: 49000, quoteOnly: false, depositPct: null, hostingMonthlyCents: 0, active: true, position: 1 };
     assert.throws(() => validateOffer(base), code("invalid_launch"));
-    const settings = { depositPct: 30, vatRate: 0, previewDomain: "a.b", ordersOpen: true, launchEndsOn: "31/03/2027", launchSlots: 10 };
+    const settings = { depositPct: 30, vatRate: 0, previewDomain: "a.b", ordersOpen: true, launchEndsOn: "31/03/2027", launchSlots: 10, agenda: DEFAULT_AGENDA };
     assert.throws(() => validateSettings(settings), code("invalid_launch"));
-    assert.throws(() => validateSettings({ ...settings, launchEndsOn: "2027-03-31", launchSlots: -1 }), code("invalid_launch"));
+    assert.throws(() => validateSettings({ ...settings, launchEndsOn: "2027-03-31", launchSlots: -1, agenda: DEFAULT_AGENDA }), code("invalid_launch"));
     assert.equal(validateSettings({ ...settings, launchEndsOn: " " }).launchEndsOn, null);
+  });
+});
+
+describe("agenda", () => {
+  const vendredi = new Date("2026-12-04T10:00:00Z");
+  it("convertit l'heure de Paris, été comme hiver, y compris les jours de changement d'heure", () => {
+    assert.equal(parisToUtc("2026-12-08", "14:30").toISOString(), "2026-12-08T13:30:00.000Z");
+    assert.equal(parisToUtc("2027-07-08", "14:30").toISOString(), "2027-07-08T12:30:00.000Z");
+    assert.equal(parisToUtc("2027-03-28", "09:00").toISOString(), "2027-03-28T07:00:00.000Z");
+    assert.equal(parisToUtc("2026-10-25", "09:00").toISOString(), "2026-10-25T08:00:00.000Z");
+  });
+  it("propose les créneaux des plages, après le délai minimum, hors jours fermés et créneaux pris", () => {
+    const agenda = { ...DEFAULT_AGENDA, closedDays: ["2026-12-08"] };
+    const taken = [parisToUtc("2026-12-07", "09:00")];
+    const slots = freeSlots(agenda, vendredi, taken);
+    // Délai de 24 h : rien avant samedi 10 h ; samedi et dimanche fermés ; lundi 9 h pris
+    assert.equal(slots[0]!.day, "2026-12-07");
+    assert.equal(slots[0]!.time, "09:30");
+    assert.ok(!slots.some((s) => s.day === "2026-12-08"), "jour fermé");
+    assert.ok(!slots.some((s) => s.day === "2026-12-12" || s.day === "2026-12-13"), "week-end");
+    assert.ok(slots.every((s) => s.time < "18:00"));
+    // Vendredi : le matin seulement
+    assert.ok(slots.filter((s) => s.day === "2026-12-11").every((s) => s.time < "12:00"));
+  });
+  it("valide les disponibilités saisies dans l'admin", () => {
+    assert.throws(() => validateAgenda({ ...DEFAULT_AGENDA, weekly: { "1": ["9h-12h"] } }), code("invalid_agenda"));
+    assert.throws(() => validateAgenda({ ...DEFAULT_AGENDA, weekly: { "1": ["14:00-12:00"] } }), code("invalid_agenda"));
+    assert.throws(() => validateAgenda({ ...DEFAULT_AGENDA, slotMinutes: 7 }), code("invalid_agenda"));
+    assert.throws(() => validateAgenda({ ...DEFAULT_AGENDA, closedDays: ["25/12"] }), code("invalid_agenda"));
+    const ok = validateAgenda({ ...DEFAULT_AGENDA, weekly: { "1": [" 09:00 - 12:00 ", ""], "6": [] }, closedDays: ["2026-12-25", "", "2026-12-25"] });
+    assert.deepEqual(ok.weekly, { "1": ["09:00-12:00"] });
+    assert.deepEqual(ok.closedDays, ["2026-12-25"]);
   });
 });

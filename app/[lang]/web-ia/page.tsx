@@ -40,6 +40,7 @@ const fr = {
     source: "Source : baromètre France Num 2026",
     offersTitle: "Les offres automatisation",
     offersText: "On commence toujours par un appel gratuit pour analyser vos besoins, puis je vous envoie un devis chiffré.",
+    book: "Réserver un premier appel",
   },
   web: {
     title: ["Un site qui vous ressemble,", "en ligne en 7 jours."],
@@ -95,6 +96,7 @@ const en: typeof fr = {
     source: "Source: France Num 2026 survey",
     offersTitle: "Automation offers",
     offersText: "We always start with a free call to understand your needs, then I send you a costed quote.",
+    book: "Book a first call",
   },
   web: {
     title: ["A website that feels like you,", "live in 7 days."],
@@ -219,6 +221,11 @@ export default async function WebIA({ params }: PageProps<"/[lang]/web-ia">) {
               <div className="mt-12">
                 <PriceList offers={iaOffers} />
                 <Label className="mt-4">{t.pricesNote}</Label>
+                <p className="mt-10">
+                  <Link href={lp(lang, "/commander/rendez-vous")} className="btn-amber">
+                    {t.ia.book}
+                  </Link>
+                </p>
               </div>
             </div>
           </OfferPanel>

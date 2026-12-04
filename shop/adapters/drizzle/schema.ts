@@ -69,6 +69,8 @@ export const offers = shop.table(
   {
     id: id(),
     slug: text().notNull().unique(),
+    // web : commandé en ligne ; automation : commence par un rendez-vous
+    category: text({ enum: ["web", "automation"] }).notNull().default("web"),
     nameFr: text("name_fr").notNull(),
     nameEn: text("name_en").notNull(),
     pitchFr: text("pitch_fr").notNull().default(""),
@@ -159,6 +161,30 @@ export const payments = shop.table(
     // Une étape (acompte ou solde) n'est encaissée qu'une fois
     uniqueIndex("payments_paid_once").on(t.orderId, t.kind).where(sql`${t.status} = 'paid'`),
     check("payments_amount", sql`${t.amountCents} > 0`),
+  ],
+);
+
+// Rendez-vous d'un premier appel (automatisations). Un créneau ne peut être réservé qu'une fois.
+export const bookings = shop.table(
+  "bookings",
+  {
+    id: id(),
+    userId: ref("user_id").notNull().references(() => users.id),
+    offerId: ref("offer_id").references(() => offers.id),
+    offerNameFr: text("offer_name_fr"),
+    offerNameEn: text("offer_name_en"),
+    format: text({ enum: ["phone", "video", "meeting"] }).notNull(),
+    startsAt: ts("starts_at").notNull(),
+    durationMin: integer("duration_min").notNull(),
+    topic: text().notNull().default(""),
+    status: text({ enum: ["booked", "cancelled", "done"] }).notNull().default("booked"),
+    launch: boolean().notNull().default(false),
+    createdAt: created(),
+  },
+  (t) => [
+    uniqueIndex("bookings_slot_once").on(t.startsAt).where(sql`${t.status} = 'booked'`),
+    index("bookings_user").on(t.userId, t.startsAt),
+    index("bookings_starts").on(t.startsAt),
   ],
 );
 
