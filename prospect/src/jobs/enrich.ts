@@ -2,6 +2,7 @@ import type { App, LeadRow } from "../app.ts";
 import { nafLabel } from "../naf.ts";
 import { researchPrompt, researchSchema, researchSystem, type Research } from "../ai/prompts.ts";
 import { hasEnglishVersion, NO_ENGLISH_CLAIM } from "../sources/languages.ts";
+import { isLimitError } from "./limit.ts";
 
 // Étude des prospects : recherche web par Claude, audit, score, brouillon d'e-mail.
 // Volontairement limité à quelques prospects par nuit pour ménager l'abonnement.
@@ -95,7 +96,7 @@ export async function enrichLeads(app: App, opts: { limit?: number; leadIds?: nu
   // Priorité aux mieux notés au tri, puis aux établissements récents (ils ont tout à construire)
   const leads = opts.leadIds?.length ? await app.repo.leads.byIds(opts.leadIds) : await app.repo.leads.toEnrich(limit);
 
-  const stats = { studied: 0, drafts: 0, discarded: 0, failed: 0, tokens: 0, searches: 0 };
+  const stats: { studied: number; drafts: number; discarded: number; failed: number; tokens: number; searches: number; limit?: string } = { studied: 0, drafts: 0, discarded: 0, failed: 0, tokens: 0, searches: 0 };
   for (const lead of leads) {
     try {
       const { data, usage } = await app.ai({
@@ -124,8 +125,11 @@ export async function enrichLeads(app: App, opts: { limit?: number; leadIds?: nu
       const message = err instanceof Error ? err.message : String(err);
       await app.repo.leads.setResearchError(lead.id, message);
       await app.repo.events.log("error", `Recherche impossible pour ${lead.name} : ${message}`, { leadId: lead.id });
-      // Abonnement à sa limite : inutile d'insister cette nuit
-      if (/limit|quota|rate/i.test(message)) break;
+      // Abonnement à sa limite : on s'arrête, l'agent se mettra en pause et préviendra
+      if (isLimitError(message)) {
+        stats.limit = message;
+        break;
+      }
     }
   }
   return stats;

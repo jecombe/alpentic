@@ -1,6 +1,7 @@
 import type { App } from "../app.ts";
 import { nafLabel } from "../naf.ts";
 import { triageSchema, triageSystem } from "../ai/prompts.ts";
+import { isLimitError } from "./limit.ts";
 
 // Tri rapide avant l'analyse complète : un modèle léger note chaque société sur son seul nom et
 // son activité, sans recherche web, par lots. Les sociétés sans intérêt (SCI, holdings,
@@ -11,7 +12,7 @@ const BATCH = 60;
 export async function triageLeads(app: App, opts: { limit?: number } = {}) {
   const limit = opts.limit ?? app.config.TRIAGE_PER_RUN;
   const todo = await app.repo.leads.toTriage(limit);
-  const stats = { triaged: 0, kept: 0, dropped: 0, triageFailed: 0 };
+  const stats: { triaged: number; kept: number; dropped: number; triageFailed: number; limit?: string } = { triaged: 0, kept: 0, dropped: 0, triageFailed: 0 };
 
   for (let i = 0; i < todo.length; i += BATCH) {
     const batch = todo.slice(i, i + BATCH);
@@ -37,7 +38,11 @@ export async function triageLeads(app: App, opts: { limit?: number } = {}) {
     } catch (err) {
       stats.triageFailed += batch.length;
       await app.repo.events.log("error", `Tri impossible pour un lot de ${batch.length} : ${err instanceof Error ? err.message : String(err)}`);
-      if (/limit|quota|rate/i.test(String(err))) break;
+      // Abonnement à sa limite : on s'arrête, l'agent se mettra en pause et préviendra
+      if (isLimitError(String(err))) {
+        stats.limit = err instanceof Error ? err.message : String(err);
+        break;
+      }
     }
   }
 

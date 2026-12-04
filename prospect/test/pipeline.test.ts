@@ -401,3 +401,47 @@ describe("version anglaise", () => {
     assert.equal((await getLead(db, id))!.status, "draft_ready");
   });
 });
+
+describe("limite de l'abonnement Claude", () => {
+  const LIMIT = "Claude a renvoyé une erreur (success) : You've hit your 5-hour limit · resets 3:30am (Europe/Paris)";
+
+  it("lit l'heure de reprise", async () => {
+    const { resetTime, isLimitError } = await import("../src/jobs/limit.ts");
+    assert.equal(resetTime(LIMIT), "3h30");
+    assert.equal(resetTime("resets 10pm (Europe/Paris)"), "22h");
+    assert.equal(resetTime("resets 12:15am"), "0h15");
+    assert.equal(resetTime("pas d'heure"), null);
+    assert.ok(isLimitError(LIMIT));
+    assert.ok(!isLimitError("Claude n'a pas répondu en 240 s"));
+  });
+
+  it("met en pause et prévient, sans lancer l'étude si le tri bute déjà sur la limite", async () => {
+    const { makeRunner } = await import("../src/jobs/runner.ts");
+    await insertLead(db, { name: "En attente de tri" });
+    const { app, rec } = makeApp(db, { answers: [new Error(LIMIT)] });
+    await makeRepo(db).settings.set("paused", false);
+    const stats = await makeRunner(app)("enrich");
+    assert.match(String(stats.limit), /5-hour limit/);
+    assert.equal(rec.aiCalls.length, 1, "pas d'étude après un tri bloqué");
+    assert.equal(await app.repo.settings.get("paused", false), true);
+    assert.equal(rec.texts.length, 1);
+    assert.match(rec.texts[0]!, /Limite de l'abonnement Claude atteinte/);
+    assert.match(rec.texts[0]!, /3h30/);
+    assert.match(rec.texts[0]!, /\/reprendre, puis \/etudier/);
+
+    // Déjà en pause : pas de second message
+    const again = makeApp(db, { answers: [new Error(LIMIT)] });
+    await makeRunner(again.app)("enrich");
+    assert.equal(again.rec.texts.length, 0);
+    await makeRepo(db).settings.set("paused", false);
+  });
+
+  it("une autre erreur ne met pas en pause", async () => {
+    const { makeRunner } = await import("../src/jobs/runner.ts");
+    await insertLead(db, { name: "Autre erreur" });
+    const { app, rec } = makeApp(db, { answers: [new Error("délai dépassé"), new Error("délai dépassé")] });
+    await makeRunner(app)("enrich");
+    assert.equal(await app.repo.settings.get("paused", false), false);
+    assert.equal(rec.texts.length, 0);
+  });
+});
