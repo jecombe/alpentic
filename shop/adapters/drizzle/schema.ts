@@ -75,6 +75,8 @@ export const offers = shop.table(
     pitchEn: text("pitch_en").notNull().default(""),
     includesFr: text("includes_fr").array().notNull().default(sql`'{}'`),
     includesEn: text("includes_en").array().notNull().default(sql`'{}'`),
+    optionsFr: text("options_fr").array().notNull().default(sql`'{}'`),
+    optionsEn: text("options_en").array().notNull().default(sql`'{}'`),
     priceCents: integer("price_cents").notNull(),
     quoteOnly: boolean("quote_only").notNull().default(false),
     depositPct: integer("deposit_pct"),
@@ -108,6 +110,8 @@ export const orders = shop.table(
     brief: text().notNull().default(""),
     domainMode: text("domain_mode", { enum: ["own", "buy", "later"] }).notNull(),
     domain: text(),
+    // Options cochées à la commande, copiées en français et en anglais
+    options: jsonb().$type<{ fr: string; en: string }[]>().notNull().default([]),
     // Copie des conditions au moment de la commande
     priceCents: integer("price_cents"),
     depositPct: integer("deposit_pct").notNull(),

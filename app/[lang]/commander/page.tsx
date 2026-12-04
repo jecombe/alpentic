@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { catalog, type CatalogEntry } from "@/shop/application/orders";
 import { formatEur } from "@/shop/domain/money";
-import { ExpressTimeline } from "@/components/diagrams";
+import { SiteTimeline } from "@/components/diagrams";
 import { AccountHeader, Loading, Notice } from "@/components/shop/account-header";
 import { Check, Field, Radio, TextArea } from "@/components/shop/fields";
 import { ActionForm } from "@/components/shop/form";
@@ -57,7 +57,7 @@ async function Content({ l, searchParams }: { l: Locale; searchParams: PageProps
           </ul>
           <section className="mt-16 border-t border-rule pt-4">
             <h2 className="t-label text-muted">{p.howTitle}</h2>
-            <ExpressTimeline locale={l} depositPct={cat.depositPct} className="mt-6" />
+            <SiteTimeline locale={l} depositPct={cat.depositPct} className="mt-6" />
           </section>
         </>
       ) : (
@@ -94,6 +94,19 @@ async function Content({ l, searchParams }: { l: Locale; searchParams: PageProps
               <ActionForm action={placeOrderAction.bind(null, l, chosen.slug)} submit={chosen.quoteOnly ? p.submitQuote : p.submitPay} tone="signal" className="space-y-6">
                 <Field label={p.projectName} name="projectName" placeholder={p.projectPlaceholder} required minLength={2} maxLength={120} />
                 <TextArea label={p.brief} name="brief" placeholder={p.briefPlaceholder} maxLength={5000} />
+                {chosen.optionsFr.length > 0 && (
+                  <fieldset>
+                    <legend className="t-label">{p.optionsTitle}</legend>
+                    <div className="mt-2 grid gap-2">
+                      {(l === "en" ? chosen.optionsEn : chosen.optionsFr).map((label, i) => (
+                        <label key={label} className="flex cursor-pointer items-center gap-3 rounded-[6px] border border-rule bg-chalk px-4 py-3 text-[0.97rem] has-[:checked]:border-ink">
+                          <input type="checkbox" name="option" value={i} className="accent-ink" />
+                          {label}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
                 <fieldset>
                   <legend className="t-label">{p.domainTitle}</legend>
                   <div className="mt-2 grid gap-2">
@@ -149,6 +162,12 @@ function OfferCard({ o, l, vat, href }: { o: CatalogEntry; l: Locale; vat: numbe
       <ul className="mt-5 space-y-1.5 border-t border-rule pt-4 text-[0.95rem]">
         {(l === "en" ? o.includesEn : o.includesFr).map((i) => (
           <li key={i}>— {i}</li>
+        ))}
+        {(l === "en" ? o.optionsEn : o.optionsFr).map((i) => (
+          <li key={i} className="flex flex-wrap items-center gap-2 pt-1">
+            <span>+ {i}</span>
+            <span className="t-label rounded-full bg-signal px-2 py-0.5 text-ink">{p.optionTag}</span>
+          </li>
         ))}
       </ul>
       {href && (

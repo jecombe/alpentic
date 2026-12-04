@@ -9,6 +9,8 @@ import { split, type Split } from "./money.ts";
 export type OrderStatus = "quote_requested" | "pending_deposit" | "in_progress" | "delivered" | "completed" | "cancelled";
 export type DomainMode = "own" | "buy" | "later";
 export type PaymentKind = "deposit" | "balance";
+// Option choisie à la commande, copiée dans les deux langues
+export type OrderOption = { fr: string; en: string };
 
 export type Order = {
   id: string;
@@ -22,6 +24,7 @@ export type Order = {
   brief: string;
   domainMode: DomainMode;
   domain: string | null;
+  options: OrderOption[];
   // Hors taxes. Null tant qu'un devis n'est pas chiffré.
   priceCents: number | null;
   depositPct: number;
@@ -117,6 +120,8 @@ export type OrderRequest = {
   domain: string | null;
   acceptTerms: boolean;
   waiveWithdrawal: boolean;
+  // Index des options cochées parmi celles de l'offre
+  options?: number[];
 };
 
 export function validateOrderRequest(r: OrderRequest) {
@@ -128,7 +133,8 @@ export function validateOrderRequest(r: OrderRequest) {
   const domain = domainMode === "later" ? null : normalizeDomain(r.domain);
   if (domainMode !== "later" && !domain) throw new ShopError("invalid_domain", "domain");
   if (!r.acceptTerms) throw new ShopError("terms_required", "acceptTerms");
-  return { projectName, brief, domainMode, domain, waiveWithdrawal: !!r.waiveWithdrawal };
+  const options = [...new Set((r.options ?? []).filter((i) => Number.isInteger(i) && i >= 0))];
+  return { projectName, brief, domainMode, domain, waiveWithdrawal: !!r.waiveWithdrawal, options };
 }
 
 // Particulier sans renonciation expresse : les travaux ne commencent qu'après 14 jours

@@ -379,7 +379,7 @@ body {
   30%, 100% { background: var(--paper); border-color: var(--ink); }
 }
 
-/* Frise du site express : les barres se tracent de gauche à droite */
+/* Frise de la création d'un site : les barres se tracent de gauche à droite */
 .timeline-bar {
   transform-origin: left;
   animation: timeline-grow 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;

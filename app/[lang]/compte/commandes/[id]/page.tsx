@@ -102,6 +102,12 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
               <dt className="t-label text-muted">{o.domain}</dt>
               <dd className="mt-1">{order.domain ? `${order.domain} (${domainLabel})` : domainLabel}</dd>
             </div>
+            {order.options.length > 0 && (
+              <div>
+                <dt className="t-label text-muted">{o.options}</dt>
+                <dd className="mt-1">{order.options.map((x) => (l === "en" ? x.en : x.fr)).join(", ")}</dd>
+              </div>
+            )}
             {a && (
               <div>
                 <dt className="t-label text-muted">{o.amounts}</dt>

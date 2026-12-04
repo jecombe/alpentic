@@ -101,6 +101,7 @@ export async function placeOrderAction(l: Locale, offerSlug: string, _: FormStat
       domain: str(fd, "domain"),
       acceptTerms: fd.get("acceptTerms") === "on",
       waiveWithdrawal: fd.get("waiveWithdrawal") === "on",
+      options: fd.getAll("option").map(Number),
     });
     if (order.status !== "pending_deposit") return { order, pay: null };
     // Si Stripe est indisponible, la commande existe quand même : le client paiera depuis son espace

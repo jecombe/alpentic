@@ -13,7 +13,7 @@ const T = {
   fr: {
     links: [
       { href: "/", label: "Accueil" },
-      { href: "/commander", label: "Site express" },
+      { href: "/commander", label: "Créer mon site" },
       { href: "/web-ia", label: "Offres" },
       { href: "/diagnostic", label: "Diagnostic" },
       { href: "/projets", label: "Projets" },
@@ -34,7 +34,7 @@ const T = {
   en: {
     links: [
       { href: "/", label: "Home" },
-      { href: "/commander", label: "Express website" },
+      { href: "/commander", label: "Get a website" },
       { href: "/web-ia", label: "Offers" },
       { href: "/diagnostic", label: "Diagnostic" },
       { href: "/projets", label: "Work" },

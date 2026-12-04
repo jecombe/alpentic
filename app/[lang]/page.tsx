@@ -21,10 +21,10 @@ const fr = {
   // Les trois formes que prend la nuée de points, dans l'ordre du scroll
   chapters: [
     {
-      kicker: "Le site express",
+      kicker: "Votre site",
       title: ["Votre site en ligne", "en 7 jours."],
       text: "Vous choisissez une offre et réglez un acompte en ligne. Vous suivez la fabrication depuis votre espace, testez le site sur son adresse d'aperçu, et ne payez le solde que quand il vous plaît. Hébergement et mises à jour compris.",
-      facts: [["dès 490 €", "site express"], ["7 jours", "jusqu'à la mise en ligne"]],
+      facts: [["dès 490 €", "page de lancement"], ["7 jours", "jusqu'à la mise en ligne"]],
       href: "/commander",
       cta: "Commander mon site",
     },
@@ -79,10 +79,10 @@ const en: typeof fr = {
   logLabel: "What runs on its own tonight",
   chapters: [
     {
-      kicker: "The express website",
+      kicker: "Your website",
       title: ["Your website live", "in 7 days."],
       text: "Choose an offer and pay a deposit online. Follow the build from your account, test the website on its preview address, and only pay the balance once you love it. Hosting and updates included.",
-      facts: [["from €490", "express website"], ["7 days", "to go live"]],
+      facts: [["from €490", "launch page"], ["7 days", "to go live"]],
       href: "/commander",
       cta: "Order my website",
     },
@@ -165,7 +165,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             </div>
           </section>
 
-          {/* Chapitres : site express, réponses aux clients, automatisations */}
+          {/* Chapitres : le site, les réponses aux clients, les automatisations */}
           {t.chapters.map((c, i) => (
             <section
               key={c.kicker}

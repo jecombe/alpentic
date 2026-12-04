@@ -51,6 +51,8 @@ function offerFromForm(fd: FormData): OfferInput {
     pitchEn: str(fd, "pitchEn"),
     includesFr: str(fd, "includesFr").split("\n"),
     includesEn: str(fd, "includesEn").split("\n"),
+    optionsFr: str(fd, "optionsFr").split("\n"),
+    optionsEn: str(fd, "optionsEn").split("\n"),
     priceCents: cents(fd, "price"),
     quoteOnly: fd.get("quoteOnly") === "on",
     depositPct: intOrNull(str(fd, "depositPct")),

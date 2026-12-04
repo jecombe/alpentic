@@ -135,11 +135,15 @@ describe("utilisateurs, réglages, offres", () => {
   });
 
   it("valide une offre", () => {
-    const o = { slug: "site-vitrine", nameFr: "Site", nameEn: "", pitchFr: "", pitchEn: "", includesFr: [" a ", ""], includesEn: [], priceCents: 99000, quoteOnly: false, depositPct: null, hostingMonthlyCents: 2900, active: true, position: 1 };
+    const o = { slug: "site-vitrine", nameFr: "Site", nameEn: "", pitchFr: "", pitchEn: "", includesFr: [" a ", ""], includesEn: [], optionsFr: [], optionsEn: [], priceCents: 99000, quoteOnly: false, depositPct: null, hostingMonthlyCents: 2900, active: true, position: 1 };
     const v = validateOffer(o);
     assert.equal(v.nameEn, "Site");
     assert.deepEqual(v.includesFr, ["a"]);
     assert.throws(() => validateOffer({ ...o, slug: "Pas Bon" }), code("invalid_slug"));
+    // Options : paires FR / EN, la traduction manquante reprend le français
+    const withOptions = validateOffer({ ...o, optionsFr: ["Automatisation IA", "", " Boutique "], optionsEn: ["AI automation"] });
+    assert.deepEqual(withOptions.optionsFr, ["Automatisation IA", "Boutique"]);
+    assert.deepEqual(withOptions.optionsEn, ["AI automation", "Boutique"]);
     assert.throws(() => validateOffer({ ...o, priceCents: 0 }), code("invalid_price"));
     assert.throws(() => validateOffer({ ...o, depositPct: 150 }), code("invalid_deposit"));
   });

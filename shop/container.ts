@@ -2,6 +2,7 @@
 // L'application Next (adaptateur entrant) ne parle qu'aux cas d'usage, avec ces dépendances.
 import Stripe from "stripe";
 import { createDb, runMigrations, type Db } from "./adapters/drizzle/client.ts";
+import * as schema from "./adapters/drizzle/schema.ts";
 import { drizzleRepos, drizzleTransactor } from "./adapters/drizzle/repositories.ts";
 import { consoleMailer, resendMailer } from "./adapters/mail/resend.ts";
 import { memoryRateLimiter } from "./adapters/security/rate-limiter.ts";
@@ -12,9 +13,9 @@ import { systemClock } from "./adapters/system/clock.ts";
 import { ShopError } from "./domain/errors.ts";
 import type { Deps, PaymentGateway, WebhookParser } from "./ports/index.ts";
 
-type Container = { deps: Deps; db: Db; parseWebhook: WebhookParser | null; ready: Promise<void> };
+type Container = { deps: Deps; db: Db; close: () => Promise<void>; parseWebhook: WebhookParser | null; ready: Promise<void> };
 
-const g = globalThis as unknown as { __shop?: Container };
+const g = globalThis as unknown as { __shop?: Container; __shopSchema?: typeof schema };
 
 // Sans clé Stripe (développement), toute tentative de paiement échoue proprement
 const noPayments: PaymentGateway = {
@@ -32,7 +33,7 @@ const noPayments: PaymentGateway = {
 function build(): Container {
   const env = process.env;
   if (!env.DATABASE_URL) throw new Error("DATABASE_URL manquant");
-  const { db } = createDb(env.DATABASE_URL);
+  const { db, close } = createDb(env.DATABASE_URL);
   const stripe = env.STRIPE_SECRET_KEY ? new Stripe(env.STRIPE_SECRET_KEY, { maxNetworkRetries: 2 }) : null;
   const adminEmails = (env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
 
@@ -53,12 +54,19 @@ function build(): Container {
     },
   };
   const parseWebhook = stripe && env.STRIPE_WEBHOOK_SECRET ? stripeWebhookParser(stripe, env.STRIPE_WEBHOOK_SECRET) : null;
-  return { deps, db, parseWebhook, ready: runMigrations(db) };
+  return { deps, db, close, parseWebhook, ready: runMigrations(db) };
 }
 
 // Ouvert au premier usage, jamais pendant `next build`
+// En développement, un rechargement à chaud du schéma reconstruit tout (sinon les requêtes
+// garderaient l'ancien schéma, sans les nouvelles colonnes)
 export function container(): Container {
+  if (g.__shop && g.__shopSchema !== schema) {
+    void g.__shop.close?.().catch(() => {});
+    g.__shop = undefined;
+  }
   g.__shop ??= build();
+  g.__shopSchema = schema;
   return g.__shop;
 }
 

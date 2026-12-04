@@ -11,7 +11,7 @@ export type Offer = {
 
 export const webOffers: Offer[] = [
   {
-    name: "Site express",
+    name: "Page de lancement",
     price: "490 €",
     pitch: "Une page sur mesure, en ligne en 7 jours. Pour lancer une activité, un projet ou un événement.",
     includes: ["Une page sur mesure", "Formulaire de contact", "Adaptée au mobile", "Commandé en ligne, en ligne en 7 jours"],
@@ -27,15 +27,17 @@ export const webOffers: Offer[] = [
     name: "Sur mesure",
     price: "2 500 €+",
     pitch: "Quand le site doit travailler : réserver, vendre, gérer.",
-    includes: ["Réservation ou paiement en ligne", "Boutique", "Espace client", "Connexion à vos outils"],
-  },
-  {
-    name: "Suivi",
-    price: "29 €/mois",
-    pitch: "Je m'occupe de tout, vous n'y pensez plus.",
-    includes: ["Hébergement rapide", "Sauvegardes et mises à jour", "Petites retouches incluses", "Sans engagement"],
+    includes: ["Réservation ou paiement en ligne", "Boutique", "Espace client", "Connexion à vos outils", "En option : automatisation IA"],
   },
 ];
+
+// Après la mise en ligne, chaque site est hébergé et suivi : affiché en note sous les trois choix
+export const carePlan: Offer = {
+  name: "Suivi",
+  price: "29 €/mois",
+  pitch: "Je m'occupe de tout, vous n'y pensez plus.",
+  includes: ["Hébergement rapide", "Sauvegardes et mises à jour", "Petites retouches incluses", "Sans engagement"],
+};
 
 export const iaPillars = [
   { t: "Je fais marcher vos outils", d: "Lodgify, Zenchef, Obat… Vos logiciels savent déjà faire bien plus que ce que vous en utilisez. J'active leurs fonctions automatiques, je les règle et je les teste avec vous." },
@@ -120,15 +122,15 @@ export const cases = [
   },
 ];
 
-// Exemples côté sites web : ce que le site express change, montrés quand l'onglet « Sites web » est choisi
+// Exemples côté sites web : ce qu'un nouveau site change, montrés quand l'onglet « Sites web » est choisi
 export const webCases: typeof cases = [
   {
     who: "Moniteur de ski indépendant",
     size: "Seul, à son compte",
     before: "Pas de site : les clients le trouvent par le bouche-à-oreille, réservent par SMS, et les créneaux se croisent.",
-    fix: "Un site express d'une page, en français et en anglais, avec ses cours, ses tarifs et un formulaire de réservation. Commandé en ligne, en ligne la semaine suivante.",
+    fix: "Un site d'une page, en français et en anglais, avec ses cours, ses tarifs et un formulaire de réservation. Commandé en ligne, en ligne la semaine suivante.",
     goal: "Trouvé sur Google dès le premier hiver, réservations au même endroit.",
-    tools: ["Site express", "Fiche Google", "Formulaire de réservation"],
+    tools: ["Page de lancement", "Fiche Google", "Formulaire de réservation"],
   },
   {
     who: "Chambres d'hôtes",
@@ -144,7 +146,7 @@ export const webCases: typeof cases = [
     before: "Les horaires changent selon les périodes et personne ne les trouve. Le téléphone sonne pour demander si c'est ouvert.",
     fix: "Une page claire avec horaires, commandes de pain pour les chalets et plan d'accès, reliée à la fiche Google. Les horaires se changent en deux clics.",
     goal: "Moins d'appels, des commandes de chalets la veille au soir.",
-    tools: ["Site express", "Fiche Google", "Commandes en ligne"],
+    tools: ["Page de lancement", "Fiche Google", "Commandes en ligne"],
   },
   {
     who: "Bar-restaurant",
@@ -167,7 +169,7 @@ export const steps = [
 
 const webOffersEn: Offer[] = [
   {
-    name: "Express website",
+    name: "Launch page",
     price: "€490",
     pitch: "One custom page, live in 7 days. To launch a business, a project or an event.",
     includes: ["One custom page", "Contact form", "Mobile-ready", "Ordered online, live in 7 days"],
@@ -183,15 +185,16 @@ const webOffersEn: Offer[] = [
     name: "Custom build",
     price: "€2,500+",
     pitch: "When the website has to work: bookings, sales, management.",
-    includes: ["Online booking or payment", "Online shop", "Customer area", "Connected to your tools"],
-  },
-  {
-    name: "Care plan",
-    price: "€29/month",
-    pitch: "I look after everything, you never think about it.",
-    includes: ["Fast hosting", "Backups and updates", "Small edits included", "No commitment"],
+    includes: ["Online booking or payment", "Online shop", "Customer area", "Connected to your tools", "Optional: AI automation"],
   },
 ];
+
+const carePlanEn: Offer = {
+  name: "Care plan",
+  price: "€29/month",
+  pitch: "I look after everything, you never think about it.",
+  includes: ["Fast hosting", "Backups and updates", "Small edits included", "No commitment"],
+};
 
 const iaPillarsEn: typeof iaPillars = [
   { t: "I make your tools work", d: "Lodgify, Zenchef, Obat… Your software can already do far more than you use it for. I switch on its automatic features, set them up and test them with you." },
@@ -281,9 +284,9 @@ const webCasesEn: typeof cases = [
     who: "Independent ski instructor",
     size: "Self-employed",
     before: "No website: clients find him by word of mouth, book by text, and time slots get mixed up.",
-    fix: "A one-page express website in English and French, with lessons, prices and a booking form. Ordered online, live the following week.",
+    fix: "A one-page website in English and French, with lessons, prices and a booking form. Ordered online, live the following week.",
     goal: "Found on Google from the first winter, bookings in one place.",
-    tools: ["Express website", "Google profile", "Booking form"],
+    tools: ["Launch page", "Google profile", "Booking form"],
   },
   {
     who: "Bed and breakfast",
@@ -299,7 +302,7 @@ const webCasesEn: typeof cases = [
     before: "Opening hours change throughout the year and nobody can find them. The phone rings to ask whether it's open.",
     fix: "A clear page with opening hours, bread orders for chalets and directions, linked to the Google profile. Hours change in two clicks.",
     goal: "Fewer calls, chalet orders placed the night before.",
-    tools: ["Express website", "Google profile", "Online orders"],
+    tools: ["Launch page", "Google profile", "Online orders"],
   },
   {
     who: "Bar-restaurant",
@@ -318,8 +321,8 @@ const stepsEn: typeof steps = [
 ];
 
 const byLocale = {
-  fr: { webOffers, iaOffers, iaPillars, cases, webCases, steps },
-  en: { webOffers: webOffersEn, iaOffers: iaOffersEn, iaPillars: iaPillarsEn, cases: casesEn, webCases: webCasesEn, steps: stepsEn },
+  fr: { webOffers, carePlan, iaOffers, iaPillars, cases, webCases, steps },
+  en: { webOffers: webOffersEn, carePlan: carePlanEn, iaOffers: iaOffersEn, iaPillars: iaPillarsEn, cases: casesEn, webCases: webCasesEn, steps: stepsEn },
 };
 
 export const contentFor = (locale: "fr" | "en") => byLocale[locale];

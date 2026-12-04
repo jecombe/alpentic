@@ -4,7 +4,7 @@ Page de démonstration : `/design-system` (non indexée).
 
 ## Intention
 
-Un studio basé en Savoie, disponible à distance, qui livre des sites web express et
+Un studio basé en Savoie, disponible à distance, qui crée des sites web en 7 jours et
 automatise les tâches répétitives des entreprises, en France comme à l'étranger.
 Accroche : « Votre site, on s'en occupe. Vos tâches, on les automatise. »
 Vocabulaire : on parle d'automatisations plutôt que d'IA, jamais de saison ni de station ;

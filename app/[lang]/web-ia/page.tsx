@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AutomationFlow, ExpressTimeline } from "@/components/diagrams";
+import { AutomationFlow, SiteTimeline } from "@/components/diagrams";
 import Effects from "@/components/effects";
 import { ForTab, OfferPanel, OfferSwitcher, OfferTabsProvider } from "@/components/offer-tabs";
 import SiteFooter from "@/components/site-footer";
@@ -10,11 +10,11 @@ import { contentFor } from "@/lib/content";
 import { alternates, isLocale, lp } from "@/lib/i18n";
 
 const fr = {
-  metaTitle: "Offres : sites express et automatisations",
+  metaTitle: "Offres : sites web et automatisations",
   metaDescription:
     "Sites web en ligne en 7 jours et automatisation des tâches répétitives, à distance, pour les entreprises en France et à l'étranger : offres détaillées, prix et exemples concrets.",
   label: "Offres",
-  title: ["Sites express", "& tâches", "automatisées"],
+  title: ["Sites web", "& tâches", "automatisées"],
   intro: "Un site qui donne envie, en ligne en 7 jours, et des automatisations qui vous rendent des heures chaque semaine. Tout est détaillé ici, prix compris.",
   jumps: [
     { href: "#offres", label: "Les offres" },
@@ -43,6 +43,7 @@ const fr = {
     title: ["Un site qui vous ressemble,", "en ligne en 7 jours."],
     text: "Rapide, soigné, facile à mettre à jour. Vous commandez en ligne, réglez un acompte, testez le site sur son aperçu et ne payez le solde que quand il vous plaît.",
     cta: "Commander mon site",
+    care: "Après la mise en ligne, pour chaque site :",
   },
   pricesNote: "Tarifs HT, ajustés après un premier échange.",
   cases: {
@@ -61,11 +62,11 @@ const fr = {
 };
 
 const en: typeof fr = {
-  metaTitle: "Offers: express websites and automation",
+  metaTitle: "Offers: websites and automation",
   metaDescription:
     "Websites live in 7 days and automation of repetitive tasks, delivered remotely for businesses in France and abroad: detailed offers, prices and real examples.",
   label: "Offers",
-  title: ["Express websites", "&", "automation"],
+  title: ["Websites", "&", "automation"],
   intro: "A website people want to book from, live in 7 days, and automations that give you hours back every week. Everything is laid out here, prices included.",
   jumps: [
     { href: "#offres", label: "Offers" },
@@ -94,6 +95,7 @@ const en: typeof fr = {
     title: ["A website that feels like you,", "live in 7 days."],
     text: "Fast, polished, easy to update. Order online, pay a deposit, test the website on its preview and only pay the balance once you love it.",
     cta: "Order my website",
+    care: "Once live, for every website:",
   },
   pricesNote: "Prices exclude VAT and are adjusted after a first conversation.",
   cases: {
@@ -121,7 +123,7 @@ export default async function WebIA({ params }: PageProps<"/[lang]/web-ia">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const t = lang === "en" ? en : fr;
-  const { cases, webCases, iaOffers, iaPillars, steps, webOffers } = contentFor(lang);
+  const { cases, webCases, carePlan, iaOffers, iaPillars, steps, webOffers } = contentFor(lang);
 
   return (
     <main className="overflow-x-clip">
@@ -221,9 +223,18 @@ export default async function WebIA({ params }: PageProps<"/[lang]/web-ia">) {
             </div>
             <div className="mt-14">
               <PriceList offers={webOffers} />
+              {/* Le suivi n'est pas un quatrième choix : il accompagne chaque site après la mise en ligne */}
+              <p className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-[6px] bg-chalk px-5 py-4 text-[0.97rem]">
+                <span className="font-medium">
+                  {carePlan.name} · {carePlan.price}
+                </span>
+                <span className="text-muted">
+                  {t.web.care} {carePlan.includes.join(", ").toLowerCase()}.
+                </span>
+              </p>
               <Label className="mt-4">{t.pricesNote}</Label>
             </div>
-            <ExpressTimeline locale={lang} className="mt-14 max-w-3xl" />
+            <SiteTimeline locale={lang} className="mt-14 max-w-3xl" />
             <p className="mt-10">
               <Link href={lp(lang, "/commander")} className="btn-amber">
                 {t.web.cta}

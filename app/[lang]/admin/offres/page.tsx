@@ -70,6 +70,8 @@ function OfferFields({ o }: { o?: Offer }) {
       <TextArea label="Accroche (EN)" name="pitchEn" defaultValue={o?.pitchEn} className="[&_textarea]:min-h-20" />
       <TextArea label="Inclus (FR), une ligne par élément" name="includesFr" defaultValue={o?.includesFr.join("\n")} />
       <TextArea label="Inclus (EN), une ligne par élément" name="includesEn" defaultValue={o?.includesEn.join("\n")} />
+      <TextArea label="Options à cocher (FR), une par ligne" name="optionsFr" defaultValue={o?.optionsFr.join("\n")} hint="Ex. Automatisation IA. Le client les coche en commandant." className="[&_textarea]:min-h-20" />
+      <TextArea label="Options à cocher (EN), dans le même ordre" name="optionsEn" defaultValue={o?.optionsEn.join("\n")} className="[&_textarea]:min-h-20" />
     </div>
   );
 }

@@ -10,6 +10,9 @@ export type Offer = {
   pitchEn: string;
   includesFr: string[];
   includesEn: string[];
+  // Options proposées à la commande (ex. « Automatisation IA »), même ordre dans les deux langues
+  optionsFr: string[];
+  optionsEn: string[];
   // Hors taxes, en centimes. Sur devis : prix « à partir de ».
   priceCents: number;
   quoteOnly: boolean;
@@ -25,6 +28,13 @@ export type OfferInput = Omit<Offer, "id">;
 export const offerName = (o: Pick<Offer, "nameFr" | "nameEn">, l: Locale) => (l === "en" ? o.nameEn : o.nameFr);
 
 const lines = (a: string[]) => a.map((s) => s.trim()).filter(Boolean).slice(0, 12);
+
+// Les options vont par paires FR / EN : une option sans traduction reprend le libellé français
+function options(fr: string[], en: string[]) {
+  const optionsFr = lines(fr).slice(0, 6);
+  const enLines = lines(en);
+  return { optionsFr, optionsEn: optionsFr.map((label, i) => enLines[i] || label) };
+}
 
 export function validateOffer(o: OfferInput): OfferInput {
   const slug = o.slug.trim().toLowerCase();
@@ -46,6 +56,7 @@ export function validateOffer(o: OfferInput): OfferInput {
     pitchEn: o.pitchEn.trim(),
     includesFr: lines(o.includesFr),
     includesEn: lines(o.includesEn),
+    ...options(o.optionsFr, o.optionsEn),
     position: Number.isInteger(o.position) ? o.position : 0,
   };
 }

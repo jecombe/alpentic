@@ -67,7 +67,7 @@ export function AutomationFlow({ locale }: { locale: Locale }) {
 
 const TIMELINE = {
   fr: {
-    title: "Votre site express, jour par jour",
+    title: "Votre site, jour par jour",
     days: "Jour",
     steps: [
       { at: 1, span: 1, name: "Commande", hint: "en ligne, acompte réglé" },
@@ -82,7 +82,7 @@ const TIMELINE = {
     balanceHint: "seulement quand le site vous plaît",
   },
   en: {
-    title: "Your express website, day by day",
+    title: "Your website, day by day",
     days: "Day",
     steps: [
       { at: 1, span: 1, name: "Order", hint: "online, deposit paid" },
@@ -99,7 +99,7 @@ const TIMELINE = {
 };
 
 // Frise des 7 jours, puis la répartition acompte / solde
-export function ExpressTimeline({ locale, depositPct = 30, className = "" }: { locale: Locale; depositPct?: number; className?: string }) {
+export function SiteTimeline({ locale, depositPct = 30, className = "" }: { locale: Locale; depositPct?: number; className?: string }) {
   const t = TIMELINE[locale];
   return (
     <figure className={`rounded-[10px] bg-chalk p-5 sm:p-7 ${className}`}>

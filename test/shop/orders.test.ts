@@ -11,10 +11,10 @@ import { testDeps } from "../../shop/testing/memory.ts";
 const code = (c: string) => (e: unknown) => (e as { code?: string }).code === c;
 
 const vitrine: OfferInput = {
-  slug: "site-vitrine", nameFr: "Site vitrine", nameEn: "Business website", pitchFr: "", pitchEn: "", includesFr: [], includesEn: [],
+  slug: "site-vitrine", nameFr: "Site vitrine", nameEn: "Business website", pitchFr: "", pitchEn: "", includesFr: [], includesEn: [], optionsFr: [], optionsEn: [],
   priceCents: 99000, quoteOnly: false, depositPct: null, hostingMonthlyCents: 2900, active: true, position: 1,
 };
-const surMesure: OfferInput = { ...vitrine, slug: "sur-mesure", nameFr: "Sur mesure", nameEn: "Custom", priceCents: 250000, quoteOnly: true, position: 2 };
+const surMesure: OfferInput = { ...vitrine, slug: "sur-mesure", nameFr: "Sur mesure", nameEn: "Custom", priceCents: 250000, quoteOnly: true, position: 2, optionsFr: ["Automatisation IA"], optionsEn: ["AI automation"] };
 const request = { projectName: "Chalet Les Cimes", brief: "Un site pour louer le chalet", domainMode: "own" as const, domain: "chalet-cimes.fr", acceptTerms: true, waiveWithdrawal: false };
 
 async function setup() {
@@ -165,6 +165,17 @@ describe("commande d'un site à prix fixe", () => {
     await orders.startPayment(t.deps, t.client, b.id);
     await handlePaymentEvent(t.deps, paid("cs_1", 29700));
     await assert.rejects(orders.cancelByClient(t.deps, t.client, b.id), code("invalid_transition"));
+  });
+});
+
+describe("options", () => {
+  it("garde les options cochées, en français et en anglais, et ignore celles qui n'existent pas", async () => {
+    const t = await setup();
+    const o = await orders.placeOrder(t.deps, t.client, "sur-mesure", { ...request, options: [0, 0, 5, -1] });
+    assert.deepEqual(o.options, [{ fr: "Automatisation IA", en: "AI automation" }]);
+    assert.match(t.mailer.to("jeremy@alpentic.test")[0]!.text, /Options : Automatisation IA/);
+    const sans = await orders.placeOrder(t.deps, t.client, "site-vitrine", { ...request, options: [0] });
+    assert.deepEqual(sans.options, [], "une offre sans option n'en garde aucune");
   });
 });
 

@@ -65,7 +65,7 @@ export function organizationJsonLd(locale: Locale) {
       ...SAVOIE_CITIES.map((name) => ({ "@type": "City", name })),
       { "@type": "Country", name: "France" },
     ],
-    knowsAbout: locale === "en" ? ["Business automation", "AI automation", "Website design", "Express websites"] : ["Automatisation", "Automatisation IA", "Création de sites web", "Site web express"],
+    knowsAbout: locale === "en" ? ["Business automation", "AI automation", "Website design", "Launch pages"] : ["Automatisation", "Automatisation IA", "Création de sites web", "Page de lancement"],
     founder: { "@type": "Person", name: "Jérémy" },
     priceRange: "€€",
   };

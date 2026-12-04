@@ -154,6 +154,12 @@ export default async function AdminOrder({ params }: PageProps<"/[lang]/admin/co
                 {o.domain ?? "—"} <span className="text-muted">({{ own: "le sien", buy: "à acheter", later: "plus tard" }[o.domainMode]})</span>
               </dd>
             </div>
+            {o.options.length > 0 && (
+              <div>
+                <dt className="t-label text-muted">Options choisies</dt>
+                <dd className="mt-1 font-medium">{o.options.map((x) => x.fr).join(", ")}</dd>
+              </div>
+            )}
             <div>
               <dt className="t-label text-muted">Aperçu réservé</dt>
               <dd className="mt-1 break-all">{o.previewHost}</dd>

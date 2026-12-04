@@ -59,6 +59,8 @@ export async function placeOrder(d: Deps, user: User, offerSlug: string, req: Or
       brief: r.brief,
       domainMode: r.domainMode,
       domain: r.domain,
+      // Seules les options réellement proposées par l'offre sont retenues
+      options: r.options.filter((i) => i < offer.optionsFr.length).map((i) => ({ fr: offer.optionsFr[i]!, en: offer.optionsEn[i] ?? offer.optionsFr[i]! })),
       priceCents: offer.quoteOnly ? null : offer.priceCents,
       depositPct: offer.depositPct ?? settings.depositPct,
       vatRate: settings.vatRate,
@@ -74,7 +76,13 @@ export async function placeOrder(d: Deps, user: User, offerSlug: string, req: Or
     adminMail(
       d.config.notifyEmail,
       `${order.status === "quote_requested" ? "Demande de devis" : "Nouvelle commande"} ${order.number}`,
-      [`${user.name}${user.company ? ` (${user.company})` : ""} <${user.email}>`, `${order.offerNameFr} · ${order.projectName}`, "", order.brief || "(pas de description)"],
+      [
+        `${user.name}${user.company ? ` (${user.company})` : ""} <${user.email}>`,
+        `${order.offerNameFr} · ${order.projectName}`,
+        ...(order.options.length ? [`Options : ${order.options.map((o) => o.fr).join(", ")}`] : []),
+        "",
+        order.brief || "(pas de description)",
+      ],
       adminOrderUrl(d, order.id),
     ),
   );

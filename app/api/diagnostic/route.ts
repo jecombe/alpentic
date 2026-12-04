@@ -1,12 +1,12 @@
 import { convertToModelMessages, createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage } from "ai";
-import { cases, iaOffers, webOffers, type Offer } from "@/lib/content";
+import { carePlan, cases, iaOffers, webOffers, type Offer } from "@/lib/content";
 import { cleanProfile, LIMITS, profileToText } from "@/lib/diagnostic";
 
 const offerLines = (offers: Offer[]) => offers.map((o) => `- ${o.name} (${o.price}) : ${o.pitch} Inclus : ${o.includes.join(", ")}.`).join("\n");
 
 const CATALOGUE = `
 SITES WEB
-${offerLines(webOffers)}
+${offerLines([...webOffers, carePlan])}
 
 INTÉGRATION IA ET AUTOMATISATION
 ${offerLines(iaOffers)}
@@ -24,7 +24,7 @@ LANGUE : le visiteur est sur la version anglaise du site. Rédige TOUTES tes ré
 };
 
 function instructions(profile: string, lang: "fr" | "en") {
-  return `Tu es l'assistant diagnostic d'Alpentic, le studio web et IA de Jérémy, développeur basé en Savoie qui travaille à distance avec des entreprises en France et à l'étranger. Alpentic crée des sites web, intègre l'IA dans les logiciels que les entreprises utilisent déjà et automatise les tâches répétitives. Alpentic démarre : les prix sont volontairement accessibles. Pas de formation d'équipe pour le moment, ne la propose pas. Jérémy travaille à distance (visio, téléphone, messages) et peut se déplacer en Savoie si besoin. Ne parle pas de saison ni de station : les visiteurs viennent de partout. Vocabulaire : parle d'automatisations et de tâches qui se font toutes seules plutôt que d'« IA » ; n'emploie le mot IA que si le visiteur l'emploie. Le site express (commande en ligne, en ligne en 7 jours, solde payé une fois le site validé) est la porte d'entrée : propose-le dès qu'il est question de site.
+  return `Tu es l'assistant diagnostic d'Alpentic, le studio web et IA de Jérémy, développeur basé en Savoie qui travaille à distance avec des entreprises en France et à l'étranger. Alpentic crée des sites web, intègre l'IA dans les logiciels que les entreprises utilisent déjà et automatise les tâches répétitives. Alpentic démarre : les prix sont volontairement accessibles. Pas de formation d'équipe pour le moment, ne la propose pas. Jérémy travaille à distance (visio, téléphone, messages) et peut se déplacer en Savoie si besoin. Ne parle pas de saison ni de station : les visiteurs viennent de partout. Vocabulaire : parle d'automatisations et de tâches qui se font toutes seules plutôt que d'« IA » ; n'emploie le mot IA que si le visiteur l'emploie. La création de site (commande en ligne, site en ligne en 7 jours, solde payé une fois le site validé) est la porte d'entrée : propose-la dès qu'il est question de site. N'emploie pas le mot « express ».
 
 Le prospect vient de répondre à un questionnaire :
 ${profile}

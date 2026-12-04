@@ -42,7 +42,7 @@ const fr = {
   citiesLabel: "Villes desservies",
   siteLabel: "Votre site",
   siteTitle: "Besoin d'abord d'un site ?",
-  siteText: "Le site express est en ligne en 7 jours : vous réglez un acompte, vous testez le site sur son aperçu, et vous payez le solde quand il vous plaît.",
+  siteText: "Votre site est en ligne en 7 jours : vous réglez un acompte, vous testez le site sur son aperçu, et vous payez le solde quand il vous plaît.",
   siteCta: "Commander mon site",
   faqLabel: "Questions fréquentes",
   faq: [
@@ -84,7 +84,7 @@ const en: typeof fr = {
   citiesLabel: "Towns served",
   siteLabel: "Your website",
   siteTitle: "Need a website first?",
-  siteText: "The express website is live in 7 days: you pay a deposit, test the website on its preview, and pay the balance once you love it.",
+  siteText: "Your website is live in 7 days: you pay a deposit, test the website on its preview, and pay the balance once you love it.",
   siteCta: "Order my website",
   faqLabel: "Frequently asked questions",
   faq: [
@@ -198,7 +198,7 @@ export default async function SavoiePage({ params }: PageProps<"/[lang]/automati
         </div>
       </section>
 
-      {/* Le site express, porte d'entrée */}
+      {/* Le site, porte d'entrée */}
       <section className="px-[var(--gutter)] py-[var(--section)]">
         <SectionHead num="D" label={t.siteLabel} />
         <div className="mt-10 grid grid-cols-12 items-end gap-x-[var(--gutter)] gap-y-8">
