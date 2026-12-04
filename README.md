@@ -9,6 +9,18 @@ Ce dépôt contient deux choses :
 | `/` | Le site (Next.js 16) et l'espace client | Le VPS, avec Docker |
 | `prospect/` | L'agent de prospection : collecte, étude par Claude, bot Telegram, tableau de bord | Un VPS, avec Docker |
 
+## Adresses
+
+| Quoi | Adresse |
+|---|---|
+| Le site et l'espace client | https://site.57-131-160-102.sslip.io (domaine gratuit temporaire, en attendant alpentic.com) |
+| Tableau de bord de prospection | https://alpentic.57-131-160-102.sslip.io (mot de passe : `DASHBOARD_PASSWORD` du `.env`) |
+| Bot Telegram | [@Alpentic_bot](https://t.me/Alpentic_bot) |
+| Serveur | `ssh -i ~/.ssh/id_rsa ubuntu@57.131.160.102`, projet dans `/opt/alpentic` (configuration dans `.env`) |
+| Déploiements | onglet *Actions* du dépôt GitHub, workflow *Deploy* |
+
+Pour passer sur un vrai domaine : pointe le DNS vers `57.131.160.102`, change `SITE_DOMAIN` (et `DASHBOARD_DOMAIN`, `PUBLIC_URL`) dans `/opt/alpentic/.env`, puis relance le déploiement.
+
 ## Le site
 
 ```bash
