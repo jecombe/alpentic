@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import * as admin from "@/shop/application/admin";
 import { sendAdminMessage } from "@/shop/application/messages";
 import { setBookingStatus } from "@/shop/application/bookings";
@@ -26,6 +27,23 @@ async function run(fn: (d: Awaited<ReturnType<typeof shop>>, me: Awaited<ReturnT
 
 export async function setPriceAction(id: string, _: FormState, fd: FormData) {
   return run((d, me) => admin.setPrice(d, me, id, cents(fd, "price"), Number(str(fd, "depositPct"))), "Prix enregistré, le client est prévenu.", `/admin/commandes/${id}`);
+}
+
+// Devis préparé : on ouvre ensuite la commande créée
+export async function createQuoteAction(_: FormState, fd: FormData): Promise<FormState> {
+  const r = await attempt("fr", async () =>
+    admin.createQuote(await shop(), await getUser(), {
+      customerId: str(fd, "customerId"),
+      offerId: str(fd, "offerId"),
+      projectName: str(fd, "projectName"),
+      brief: str(fd, "brief"),
+      priceCents: cents(fd, "price"),
+      depositPct: Number(str(fd, "depositPct")),
+    }),
+  );
+  if (!r.ok) return r.state;
+  revalidatePath("/admin");
+  redirect(`/admin/commandes/${r.value.id}`);
 }
 
 export async function deliverAction(id: string, _: FormState, fd: FormData) {

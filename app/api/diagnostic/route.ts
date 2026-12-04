@@ -5,7 +5,7 @@ import { formatEur } from "@/shop/domain/money";
 import { shop } from "@/shop/container";
 import { cleanProfile, LIMITS, profileToText } from "@/lib/diagnostic";
 
-const offerLines = (offers: Offer[]) => offers.map((o) => `- ${o.name} (${o.price}) : ${o.pitch} Inclus : ${o.includes.join(", ")}.`).join("\n");
+const offerLines = (offers: Offer[]) => offers.map((o) => `- ${o.name} (${o.from ? "à partir de " : ""}${o.price}) : ${o.pitch} Inclus : ${o.includes.join(", ")}.`).join("\n");
 
 const afterLines = (b: RecurringBlock) => `${b.title} : ${b.intro}\n${b.items.map((i) => `- ${i.name} (${i.price}) : ${i.text}`).join("\n")}`;
 

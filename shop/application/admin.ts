@@ -1,7 +1,7 @@
 import { ShopError } from "../domain/errors.ts";
 import { split } from "../domain/money.ts";
 import { validateOffer, type Offer, type OfferInput } from "../domain/offer.ts";
-import { amounts, assertTransition, validatePreviewUrl, type Order, type OrderStatus } from "../domain/order.ts";
+import { amounts, assertTransition, orderNumber, previewHostFor, validatePreviewUrl, validateQuote, type Order, type OrderStatus, type QuoteInput } from "../domain/order.ts";
 import { validateSettings, type Settings } from "../domain/settings.ts";
 import type { User } from "../domain/user.ts";
 import type { Deps } from "../ports/index.ts";
@@ -45,6 +45,49 @@ export async function setPrice(d: Deps, me: User | null, id: string, priceCents:
   const c = order.customer;
   await d.mailer.send(quoteReadyMail(c.email, c.name, updated, s.total, s.deposit, link(d, c.locale, id), c.locale));
   return updated;
+}
+
+// Devis préparé après un échange avec le client (appel découverte, rendez-vous) : n'importe quelle
+// offre, automatisations comprises, au prix fixé par Jérémy. Il apparaît dans l'espace du client,
+// qui accepte les CGV et paie l'acompte en ligne.
+export async function createQuote(d: Deps, me: User | null, input: QuoteInput): Promise<Order> {
+  const admin = requireAdmin(me);
+  const q = validateQuote(input);
+  const customer = await d.repos.users.byId(q.customerId);
+  if (!customer) throw new ShopError("not_found");
+  const offer = await d.repos.offers.byId(q.offerId);
+  if (!offer) throw new ShopError("offer_unavailable");
+  const order = await d.tx(async (repos) => {
+    const settings = await repos.settings.get();
+    const now = d.clock.now();
+    const seq = await repos.orders.nextSequence();
+    const o = await repos.orders.create({
+      number: orderNumber(now.getFullYear(), seq),
+      userId: customer.id,
+      offerId: offer.id,
+      offerNameFr: offer.nameFr,
+      offerNameEn: offer.nameEn,
+      status: "pending_deposit",
+      projectName: q.projectName,
+      brief: q.brief,
+      domainMode: "later",
+      domain: null,
+      options: [],
+      priceCents: q.priceCents,
+      launch: false,
+      depositPct: q.depositPct,
+      vatRate: settings.vatRate,
+      hostingYearlyCents: offer.category === "web" ? offer.hostingYearlyCents : 0,
+      previewHost: previewHostFor(q.projectName, seq, settings.previewDomain),
+      termsAcceptedAt: null,
+      withdrawalWaiverAt: null,
+    });
+    await repos.audit.record({ actorId: admin.id, orderId: o.id, action: "order.quoted", data: { offer: offer.slug, priceCents: q.priceCents, depositPct: q.depositPct } });
+    return o;
+  });
+  const s = split(q.priceCents, order.vatRate, q.depositPct);
+  await d.mailer.send(quoteReadyMail(customer.email, customer.name, order, s.total, s.deposit, link(d, customer.locale, order.id), customer.locale));
+  return order;
 }
 
 // Livraison : le site tourne sur l'aperçu, le client peut le tester et régler le solde

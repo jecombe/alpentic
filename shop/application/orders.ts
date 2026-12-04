@@ -7,11 +7,13 @@ import {
   amounts,
   assertTransition,
   clientCanCancel,
+  needsConsent,
   orderNumber,
   previewHostFor,
   validateOrderRequest,
   type Order,
   type OrderRequest,
+  type PaymentConsent,
 } from "../domain/order.ts";
 import type { OrderMessage } from "../domain/message.ts";
 import type { Payment } from "../domain/payment.ts";
@@ -121,17 +123,32 @@ export async function myOrders(d: Deps, user: User): Promise<Order[]> {
   return d.repos.orders.listByUser(user.id);
 }
 
-export async function myOrder(d: Deps, user: User, orderId: string): Promise<{ order: Order; payments: Payment[]; messages: OrderMessage[] }> {
+export async function myOrder(
+  d: Deps,
+  user: User,
+  orderId: string,
+): Promise<{ order: Order; payments: Payment[]; messages: OrderMessage[]; category: Offer["category"] }> {
   const order = await ownOrder(d, user, orderId);
-  const [payments, messages] = await Promise.all([d.repos.payments.listByOrder(order.id), d.repos.messages.forOrder(order.id)]);
-  return { order, payments, messages };
+  const [payments, messages, offer] = await Promise.all([d.repos.payments.listByOrder(order.id), d.repos.messages.forOrder(order.id), d.repos.offers.byId(order.offerId)]);
+  // Une automatisation n'a ni domaine ni aperçu de site : la page client les masque
+  return { order, payments, messages, category: offer?.category ?? "web" };
 }
 
 // Ouvre (ou rouvre) la page de paiement de l'étape en cours : acompte ou solde
-export async function startPayment(d: Deps, user: User, orderId: string): Promise<string> {
-  const order = await ownOrder(d, user, orderId);
+export async function startPayment(d: Deps, user: User, orderId: string, consent?: PaymentConsent): Promise<string> {
+  let order = await ownOrder(d, user, orderId);
   const due = amountDue(order);
   if (!due) throw new ShopError("nothing_to_pay");
+
+  // Devis préparé par Jérémy : les CGV s'acceptent ici, avant le premier paiement
+  if (needsConsent(order)) {
+    if (!consent?.acceptTerms) throw new ShopError("terms_required", "acceptTerms");
+    const now = d.clock.now();
+    const updated = await d.repos.orders.update(order.id, { termsAcceptedAt: now, withdrawalWaiverAt: user.kind === "particulier" && consent.waiveWithdrawal ? now : null }, order.status);
+    if (!updated) throw new ShopError("invalid_transition");
+    order = updated;
+    await d.repos.audit.record({ actorId: user.id, orderId: order.id, action: "order.terms_accepted", data: { waiveWithdrawal: !!updated.withdrawalWaiverAt } });
+  }
 
   const open = await d.repos.payments.openFor(order.id, due.kind);
   if (open?.providerSessionId && open.amountCents === due.cents) {

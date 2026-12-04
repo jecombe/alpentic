@@ -124,8 +124,10 @@ export async function placeOrderAction(l: Locale, offerSlug: string, _: FormStat
   redirect(r.value.pay ?? lp(l, `/compte/commandes/${r.value.order.id}`));
 }
 
-export async function payAction(l: Locale, orderId: string, _: FormState): Promise<FormState> {
-  const r = await attempt(l, async () => orders.startPayment(await shop(), auth.requireUser(await getUser()), orderId));
+export async function payAction(l: Locale, orderId: string, _: FormState, fd?: FormData): Promise<FormState> {
+  // Devis préparé par Jérémy : les cases des CGV sont sur le formulaire de paiement
+  const consent = fd?.has("acceptTerms") || fd?.has("waiveWithdrawal") ? { acceptTerms: fd.get("acceptTerms") === "on", waiveWithdrawal: fd.get("waiveWithdrawal") === "on" } : undefined;
+  const r = await attempt(l, async () => orders.startPayment(await shop(), auth.requireUser(await getUser()), orderId, consent));
   if (!r.ok) return r.state;
   redirect(r.value);
 }

@@ -4,10 +4,17 @@ export const EMAIL = "contact@alpentic.com";
 export type Offer = {
   name: string;
   price: string;
+  // Prix de départ : affiché « à partir de », le prix exact vient avec le devis
+  from?: boolean;
+  // Ce qu'on obtient concrètement au prix de départ, pour que le « à partir de » ne fasse pas peur
+  example?: string;
   pitch: string;
   includes: string[];
   tag?: string;
 };
+
+// Libellé du prix de départ, dans les deux langues
+export const FROM_LABEL = { fr: "à partir de", en: "from" } as const;
 
 export const webOffers: Offer[] = [
   {
@@ -25,7 +32,9 @@ export const webOffers: Offer[] = [
   },
   {
     name: "Sur mesure",
-    price: "2 500 €+",
+    price: "2 500 €",
+    from: true,
+    example: "Exemple : réservation en ligne avec paiement d'acompte, sur un site de 5 pages.",
     pitch: "Quand le site doit travailler : réserver, vendre, gérer.",
     includes: ["Réservation ou paiement en ligne", "Boutique", "Espace client ou CRM sur mesure", "Connexion à vos outils", "Référencement poussé inclus", "En option : automatisation IA"],
   },
@@ -92,19 +101,25 @@ export const iaOffers: Offer[] = [
   },
   {
     name: "Mise en place",
-    price: "290 €+",
+    price: "290 €",
+    from: true,
+    example: "Exemple : formulaire de commande sur votre site Wix, en français et en anglais, avec confirmation automatique.",
     pitch: "J'active les fonctions automatiques des logiciels que vous payez déjà.",
     includes: ["Réglage de vos outils actuels", "Vos infos locales en français et en anglais", "Tests avec vous", "Prise en main"],
   },
   {
     name: "Automatisation",
-    price: "490 €+",
+    price: "490 €",
+    from: true,
+    example: "Exemple : une demande sur votre site devient un devis envoyé au client, avec relance s'il ne répond pas.",
     pitch: "Vos outils se passent l'info tout seuls. Prix par workflow.",
     includes: ["Formulaire → devis → relance", "Planning, avis, factures", "Make, n8n ou Zapier", "Documentation claire", "Garantie 30 jours"],
   },
   {
     name: "Assistant sur votre site",
-    price: "790 €+",
+    price: "790 €",
+    from: true,
+    example: "Exemple : un assistant qui répond aux questions pratiques (accès, horaires, tarifs) à partir de vos documents.",
     pitch: "Il répond à vos clients jour et nuit, à partir de vos documents.",
     includes: ["Français et anglais", "Basé sur vos infos, pas sur internet", "Vous passe la main si besoin", "Garantie 30 jours"],
   },
@@ -220,7 +235,9 @@ const webOffersEn: Offer[] = [
   },
   {
     name: "Custom build",
-    price: "€2,500+",
+    price: "€2,500",
+    from: true,
+    example: "Example: online booking with a deposit payment, on a 5-page website.",
     pitch: "When the website has to work: bookings, sales, management.",
     includes: ["Online booking or payment", "Online shop", "Customer area or custom CRM", "Connected to your tools", "Advanced SEO included", "Optional: AI automation"],
   },
@@ -283,19 +300,25 @@ const iaOffersEn: Offer[] = [
   },
   {
     name: "Setup",
-    price: "€290+",
+    price: "€290",
+    from: true,
+    example: "Example: an order form on your Wix website, in English and French, with automatic confirmation.",
     pitch: "I switch on the automatic features of the software you already pay for.",
     includes: ["Your current tools configured", "Your local info in English and French", "Tested with you", "Hands-on training"],
   },
   {
     name: "Automation",
-    price: "€490+",
+    price: "€490",
+    from: true,
+    example: "Example: an enquiry on your website becomes a quote sent to the customer, with a follow-up if they don't reply.",
     pitch: "Your tools pass information to each other. Priced per workflow.",
     includes: ["Form → quote → follow-up", "Schedule, reviews, invoices", "Make, n8n or Zapier", "Clear documentation", "30-day guarantee"],
   },
   {
     name: "Assistant on your website",
-    price: "€790+",
+    price: "€790",
+    from: true,
+    example: "Example: an assistant that answers practical questions (access, opening hours, prices) from your own documents.",
     pitch: "It answers your customers day and night, from your own documents.",
     includes: ["English and French", "Based on your info, not the internet", "Hands over to you when needed", "30-day guarantee"],
   },

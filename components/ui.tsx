@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { Offer, RecurringBlock } from "@/lib/content";
+import { FROM_LABEL, type Offer, type RecurringBlock } from "@/lib/content";
 
 // Primitives du design system (voir DESIGN.md)
 
@@ -83,7 +83,7 @@ export function RoundButton({ href, children, tone = "ink", size = "md" }: { hre
 }
 
 // Grille tarifaire : une offre par ligne, séparées par des filets
-export function PriceList({ offers }: { offers: Offer[] }) {
+export function PriceList({ offers, locale = "fr" }: { offers: Offer[]; locale?: "fr" | "en" }) {
   return (
     <ul className="border-b border-rule">
       {offers.map((o, i) => (
@@ -104,9 +104,11 @@ export function PriceList({ offers }: { offers: Offer[] }) {
               ))}
             </ul>
           </div>
-          <p className="col-span-12 whitespace-nowrap font-serif text-[clamp(2rem,3.4vw,3.4rem)] font-light leading-none tracking-[-0.03em] sm:col-span-4 sm:text-right md:col-span-3">
-            {o.price}
-          </p>
+          <div className="col-span-12 sm:col-span-4 sm:text-right md:col-span-3">
+            {o.from && <p className="t-label mb-2 text-muted">{FROM_LABEL[locale]}</p>}
+            <p className="whitespace-nowrap font-serif text-[clamp(2rem,3.4vw,3.4rem)] font-light leading-none tracking-[-0.03em]">{o.price}</p>
+            {o.example && <p className="mt-3 text-[0.85rem] leading-snug text-muted sm:ml-auto sm:max-w-[16rem]">{o.example}</p>}
+          </div>
         </li>
       ))}
     </ul>

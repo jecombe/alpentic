@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { myOrder } from "@/shop/application/orders";
 import { isShopError } from "@/shop/domain/errors";
 import { formatEur } from "@/shop/domain/money";
-import { amountDue, amounts, clientCanCancel, workCanStartOn } from "@/shop/domain/order";
+import { amountDue, amounts, clientCanCancel, needsConsent, workCanStartOn } from "@/shop/domain/order";
+import { Check } from "@/components/shop/fields";
 import { AccountHeader, Notice } from "@/components/shop/account-header";
 import { ActionForm } from "@/components/shop/form";
 import { StatusPill, Steps } from "@/components/shop/order-bits";
@@ -29,7 +30,10 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
     if (isShopError(e)) notFound();
     throw e;
   });
-  const { order, payments, messages } = data;
+  const { order, payments, messages, category } = data;
+  const isSite = category === "web";
+  const p = t.place;
+  const consent = needsConsent(order);
   const a = amounts(order);
   const due = amountDue(order);
   const paiement = (await searchParams).paiement;
@@ -73,21 +77,38 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
                 </a>
               </div>
             )}
+            {due && consent && <p className="mb-6">{o.quoteReady}</p>}
             {due && (
               <div>
                 <p className="t-label text-muted">{due.kind === "deposit" ? `${o.deposit} (${order.depositPct} %)` : o.balance}</p>
                 <p className="t-h3 mt-1 tabular-nums">{money(due.cents)}</p>
-                <ActionForm action={payAction.bind(null, l, order.id)} submit={due.kind === "deposit" ? o.payDeposit : o.payBalance} tone="signal" />
+                <ActionForm action={payAction.bind(null, l, order.id)} submit={due.kind === "deposit" ? o.payDeposit : o.payBalance} tone="signal">
+                  {consent && (
+                    <div className="mb-5 mt-4 space-y-3">
+                      {user.kind === "particulier" && (
+                        <Check name="waiveWithdrawal">
+                          {p.waiver} <span className="block text-[0.85rem] text-muted">{p.waiverHint}</span>
+                        </Check>
+                      )}
+                      <Check name="acceptTerms" required>
+                        {p.terms}{" "}
+                        <Link href={lp(l, "/cgv")} target="_blank" className="link-u">
+                          {p.termsLink}
+                        </Link>
+                      </Check>
+                    </div>
+                  )}
+                </ActionForm>
               </div>
             )}
           </div>
 
-          {(order.status === "pending_deposit" || order.status === "in_progress") && (
+          {isSite && (order.status === "pending_deposit" || order.status === "in_progress") && (
             <p className="mt-5 text-[0.95rem] text-muted">
               {o.previewSoon} <span className="break-all text-ink">https://{order.previewHost}</span>
             </p>
           )}
-          {user.kind === "particulier" && !order.withdrawalWaiverAt && startOn > order.createdAt && order.status !== "cancelled" && (
+          {user.kind === "particulier" && !consent && !order.withdrawalWaiverAt && startOn > order.createdAt && order.status !== "cancelled" && (
             <p className="mt-3 text-[0.95rem] text-muted">
               {o.withdrawal} {date(startOn)}.
             </p>
@@ -101,10 +122,12 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
 
         <aside className="space-y-8 md:col-span-5">
           <dl className="space-y-4 border-t border-rule pt-4 text-[0.97rem]">
-            <div>
-              <dt className="t-label text-muted">{o.domain}</dt>
-              <dd className="mt-1">{order.domain ? `${order.domain} (${domainLabel})` : domainLabel}</dd>
-            </div>
+            {isSite && (
+              <div>
+                <dt className="t-label text-muted">{o.domain}</dt>
+                <dd className="mt-1">{order.domain ? `${order.domain} (${domainLabel})` : domainLabel}</dd>
+              </div>
+            )}
             {order.options.length > 0 && (
               <div>
                 <dt className="t-label text-muted">{o.options}</dt>

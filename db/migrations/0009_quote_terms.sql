@@ -1,0 +1,1 @@
+ALTER TABLE "shop"."orders" ALTER COLUMN "terms_accepted_at" DROP NOT NULL;

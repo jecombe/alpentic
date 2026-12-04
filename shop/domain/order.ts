@@ -35,7 +35,8 @@ export type Order = {
   hostingYearlyCents: number;
   previewHost: string;
   previewUrl: string | null;
-  termsAcceptedAt: Date;
+  // Null pour un devis créé par Jérémy : le client accepte les CGV au moment de payer l'acompte
+  termsAcceptedAt: Date | null;
   withdrawalWaiverAt: Date | null;
   adminNote: string;
   deliveredAt: Date | null;
@@ -60,6 +61,24 @@ export const canTransition = (from: OrderStatus, to: OrderStatus) => TRANSITIONS
 
 export function assertTransition(from: OrderStatus, to: OrderStatus) {
   if (!canTransition(from, to)) throw new ShopError("invalid_transition");
+}
+
+// Devis préparé par Jérémy : le client doit accepter les CGV (et, s'il est particulier, choisir
+// pour le délai de rétractation) avant le premier paiement
+export const needsConsent = (o: Pick<Order, "termsAcceptedAt">) => o.termsAcceptedAt === null;
+export type PaymentConsent = { acceptTerms: boolean; waiveWithdrawal: boolean };
+
+// Devis préparé par Jérémy après un échange (appel découverte, rendez-vous) : prix déjà fixé
+export type QuoteInput = { customerId: string; offerId: string; projectName: string; brief: string; priceCents: number; depositPct: number };
+
+export function validateQuote(q: QuoteInput) {
+  const projectName = q.projectName.trim().slice(0, 120);
+  if (projectName.length < 2) throw new ShopError("project_name_required", "projectName");
+  const brief = q.brief.trim();
+  if (brief.length > 5000) throw new ShopError("brief_too_long", "brief");
+  if (!Number.isInteger(q.priceCents) || q.priceCents <= 0) throw new ShopError("invalid_price", "priceCents");
+  if (!Number.isInteger(q.depositPct) || q.depositPct < 1 || q.depositPct > 100) throw new ShopError("invalid_deposit", "depositPct");
+  return { ...q, projectName, brief };
 }
 
 // Le client peut annuler tant qu'il n'a rien payé

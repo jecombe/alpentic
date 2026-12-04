@@ -49,7 +49,7 @@ export interface OfferRepository {
 }
 
 export type NewOrder = Omit<Order, "id" | "createdAt" | "updatedAt" | "deliveredAt" | "completedAt" | "cancelledAt" | "previewUrl" | "adminNote">;
-export type OrderPatch = Partial<Pick<Order, "status" | "priceCents" | "depositPct" | "previewUrl" | "adminNote" | "deliveredAt" | "completedAt" | "cancelledAt" | "domainMode" | "domain">>;
+export type OrderPatch = Partial<Pick<Order, "status" | "priceCents" | "depositPct" | "previewUrl" | "adminNote" | "deliveredAt" | "completedAt" | "cancelledAt" | "domainMode" | "domain" | "termsAcceptedAt" | "withdrawalWaiverAt">>;
 export type OrderWithCustomer = Order & { customer: Pick<User, "id" | "email" | "name" | "kind" | "company" | "phone" | "locale"> };
 
 export interface OrderRepository {

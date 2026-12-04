@@ -369,6 +369,58 @@ describe("commande sur devis", () => {
   });
 });
 
+describe("devis préparé par Jérémy", () => {
+  const automation: OfferInput = { ...vitrine, slug: "automatisation", category: "automation", nameFr: "Automatisation", nameEn: "Automation", priceCents: 49000, quoteOnly: true, hostingYearlyCents: 0, position: 3 };
+  const quote = (customerId: string, offerId: string) => ({ customerId, offerId, projectName: "Formulaire de commande", brief: "Formulaire FR/EN, confirmation automatique", priceCents: 49000, depositPct: 50 });
+
+  it("crée un devis pour une automatisation, payable dans l'espace du client après acceptation des CGV", async () => {
+    const t = await setup();
+    const offer = (await t.deps.repos.offers.create(automation))!;
+    const order = await admin.createQuote(t.deps, t.me, quote(t.client.id, offer.id));
+    assert.equal(order.status, "pending_deposit");
+    assert.equal(order.priceCents, 49000);
+    assert.equal(order.hostingYearlyCents, 0, "pas d'hébergement pour une automatisation");
+    assert.equal(order.termsAcceptedAt, null);
+    assert.equal(t.mailer.to("jo@chalet.fr").length, 1, "le client reçoit son devis");
+    assert.deepEqual((await orders.myOrders(t.deps, t.client)).map((o) => o.id), [order.id]);
+    assert.equal((await orders.myOrder(t.deps, t.client, order.id)).category, "automation");
+
+    // Pas de paiement sans les CGV
+    await assert.rejects(orders.startPayment(t.deps, t.client, order.id), code("terms_required"));
+    await assert.rejects(orders.startPayment(t.deps, t.client, order.id, { acceptTerms: false, waiveWithdrawal: true }), code("terms_required"));
+    assert.equal(t.gateway.checkouts.length, 0);
+
+    await orders.startPayment(t.deps, t.client, order.id, { acceptTerms: true, waiveWithdrawal: true });
+    assert.equal(t.gateway.checkouts[0]!.amountCents, 24500);
+    const after = (await t.deps.repos.orders.byId(order.id))!;
+    assert.ok(after.termsAcceptedAt);
+    assert.equal(after.withdrawalWaiverAt, null, "un pro ne renonce à rien");
+
+    // CGV déjà acceptées : la page de paiement se rouvre sans redemander
+    await orders.startPayment(t.deps, t.client, order.id);
+  });
+
+  it("un particulier peut renoncer au délai de rétractation au moment de payer", async () => {
+    const t = await setup();
+    const perso = (await auth.signup(t.deps, { email: "lea@perso.fr", password: "motdepasse-solide", name: "Léa", kind: "particulier", company: "", locale: "fr" })).user;
+    const offer = (await t.deps.repos.offers.create(automation))!;
+    const order = await admin.createQuote(t.deps, t.me, quote(perso.id, offer.id));
+    await orders.startPayment(t.deps, perso, order.id, { acceptTerms: true, waiveWithdrawal: true });
+    assert.ok((await t.deps.repos.orders.byId(order.id))!.withdrawalWaiverAt);
+  });
+
+  it("réservé à l'admin, et refuse un prix, un client ou une offre invalides", async () => {
+    const t = await setup();
+    const offer = (await t.deps.repos.offers.create(automation))!;
+    await assert.rejects(admin.createQuote(t.deps, t.client, quote(t.client.id, offer.id)));
+    await assert.rejects(admin.createQuote(t.deps, t.me, { ...quote(t.client.id, offer.id), priceCents: 0 }), code("invalid_price"));
+    await assert.rejects(admin.createQuote(t.deps, t.me, { ...quote(t.client.id, offer.id), depositPct: 0 }), code("invalid_deposit"));
+    await assert.rejects(admin.createQuote(t.deps, t.me, quote("999", offer.id)), code("not_found"));
+    await assert.rejects(admin.createQuote(t.deps, t.me, quote(t.client.id, "999")), code("offer_unavailable"));
+    assert.equal((await orders.myOrders(t.deps, t.client)).length, 0);
+  });
+});
+
 describe("paiements (webhooks)", () => {
   async function withPending() {
     const t = await setup();

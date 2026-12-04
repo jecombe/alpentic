@@ -217,7 +217,7 @@ export default async function WebIA({ params }: PageProps<"/[lang]/web-ia">) {
               </h3>
               <p data-fade className="mt-5 max-w-md text-muted">{t.ia.offersText}</p>
               <div className="mt-12">
-                <PriceList offers={iaOffers} />
+                <PriceList offers={iaOffers} locale={lang} />
                 <RecurringCosts block={iaAfter} className="mt-6" />
                 <Label className="mt-4">{t.pricesNote}</Label>
                 <p className="mt-10">
@@ -241,7 +241,7 @@ export default async function WebIA({ params }: PageProps<"/[lang]/web-ia">) {
               </Suspense>
             </div>
             <div className="mt-14">
-              <PriceList offers={webOffers} />
+              <PriceList offers={webOffers} locale={lang} />
               {/* Ce que couvrent les deux niveaux de référencement */}
               <div className="mt-6 grid gap-4 rounded-[6px] border border-rule px-5 py-4 text-[0.95rem] sm:grid-cols-[auto_1fr_1fr] sm:gap-x-8">
                 <p className="t-label text-muted sm:pt-0.5">{t.web.seoTitle}</p>

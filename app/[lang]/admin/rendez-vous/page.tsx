@@ -56,6 +56,9 @@ export default async function AdminBookings() {
               </div>
               {b.status === "booked" && (
                 <div className="flex flex-wrap items-start gap-2 md:col-span-3 md:justify-end [&_form>div]:mt-0">
+                  <a href={`/admin/devis?client=${b.customer.id}${b.offerId ? `&offre=${b.offerId}` : ""}`} className="link-u self-center whitespace-nowrap">
+                    Faire un devis
+                  </a>
                   <ActionForm action={bookingStatusAction.bind(null, b.id, "done")} submit="Fait" tone="ghost" />
                   <ActionForm action={bookingStatusAction.bind(null, b.id, "cancelled")} submit="Annuler" tone="ghost" confirm="Annuler ce rendez-vous ? Le client sera prévenu par e-mail." />
                 </div>

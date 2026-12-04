@@ -18,7 +18,8 @@ export default async function AdminCustomers() {
               <th className="py-2 pr-4 font-medium">E-mail</th>
               <th className="py-2 pr-4 font-medium">Type</th>
               <th className="py-2 pr-4 text-right font-medium">Commandes</th>
-              <th className="py-2 text-right font-medium">Inscrit le</th>
+              <th className="py-2 pr-4 text-right font-medium">Inscrit le</th>
+              <th className="py-2 font-medium"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
@@ -39,7 +40,14 @@ export default async function AdminCustomers() {
                   {u.role === "admin" && " · admin"}
                 </td>
                 <td className="py-3 pr-4 text-right tabular-nums">{u.orderCount}</td>
-                <td className="py-3 text-right tabular-nums text-muted">{u.createdAt.toLocaleDateString("fr-FR")}</td>
+                <td className="py-3 pr-4 text-right tabular-nums text-muted">{u.createdAt.toLocaleDateString("fr-FR")}</td>
+                <td className="py-3 text-right">
+                  {u.role !== "admin" && (
+                    <a href={`/admin/devis?client=${u.id}`} className="link-u whitespace-nowrap">
+                      Faire un devis
+                    </a>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

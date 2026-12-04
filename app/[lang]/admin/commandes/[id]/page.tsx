@@ -15,6 +15,8 @@ import { paymentStatusLabel, shopText } from "@/lib/shop-i18n";
 const ACTIONS: Record<string, string> = {
   "order.placed": "Commande passée",
   "order.priced": "Prix fixé",
+  "order.quoted": "Devis préparé par Jérémy",
+  "order.terms_accepted": "CGV acceptées par le client",
   "order.delivered": "Livré",
   "order.reopened": "Repassé en production",
   "order.cancelled": "Annulé (admin)",

@@ -126,7 +126,8 @@ export const orders = shop.table(
     hostingYearlyCents: integer("hosting_yearly_cents").notNull().default(0),
     previewHost: text("preview_host").notNull().unique(),
     previewUrl: text("preview_url"),
-    termsAcceptedAt: ts("terms_accepted_at").notNull(),
+    // Null : devis préparé par Jérémy, CGV acceptées au paiement de l'acompte
+    termsAcceptedAt: ts("terms_accepted_at"),
     withdrawalWaiverAt: ts("withdrawal_waiver_at"),
     adminNote: text("admin_note").notNull().default(""),
     deliveredAt: ts("delivered_at"),
