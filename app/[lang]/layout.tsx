@@ -24,19 +24,19 @@ export function generateStaticParams() {
 
 const meta = {
   fr: {
-    title: "Alpentic — Sites web express et automatisations à Bourg-Saint-Maurice",
+    title: "Alpentic — Sites web express et automatisations",
     description:
-      "Votre site en ligne en 7 jours, et vos tâches répétitives automatisées. Studio basé à Bourg-Saint-Maurice, pour les entreprises de Savoie.",
+      "Votre site en ligne en 7 jours, et vos tâches répétitives automatisées. Studio basé en Savoie, disponible à distance pour les entreprises en France et à l'étranger.",
     ogTitle: "Alpentic — Votre site, on s'en occupe. Vos tâches, on les automatise.",
-    ogDescription: "Sites web express et automatisations. Basé à Bourg-Saint-Maurice.",
+    ogDescription: "Sites web express et automatisations. Basé en Savoie, disponible à distance.",
     ogLocale: "fr_FR",
   },
   en: {
-    title: "Alpentic — Express websites & automation in the French Alps",
+    title: "Alpentic — Express websites & automation",
     description:
-      "Your website live in 7 days, and your repetitive tasks automated. Studio based in Bourg-Saint-Maurice, Savoie, for hotels, chalets, restaurants and local businesses.",
+      "Your website live in 7 days, and your repetitive tasks automated. Studio based in Savoie, France, working remotely with businesses anywhere.",
     ogTitle: "Alpentic — Your website, we've got it. Your busywork, we automate it.",
-    ogDescription: "Express websites and automation. Based in Bourg-Saint-Maurice, French Alps.",
+    ogDescription: "Express websites and automation. Based in Savoie, France, available remotely.",
     ogLocale: "en_GB",
   },
 };

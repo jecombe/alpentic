@@ -10,7 +10,7 @@ const fr = {
   metaDescription: "Projets réalisés par Alpentic : sites web et automatisations.",
   label: "Projets",
   title: ["Projets", "réalisés"],
-  intro: "Ce que j'ai livré pour des entreprises savoyardes. La liste s'allonge au fil des saisons.",
+  intro: "Ce que j'ai livré pour mes clients. La liste s'allonge projet après projet.",
   see: "Voir",
   alt: "Vallée de sapins dans la brume, image d'accueil du site Atelier Felix",
   facts: [
@@ -24,10 +24,10 @@ const fr = {
 
 const en: typeof fr = {
   metaTitle: "Work",
-  metaDescription: "Projects delivered by Alpentic: websites and automations in the French Alps.",
+  metaDescription: "Projects delivered by Alpentic: websites and automations.",
   label: "Work",
   title: ["Selected", "work"],
-  intro: "What I've delivered for businesses in Savoie. The list grows season after season.",
+  intro: "What I've delivered for my clients. The list grows project after project.",
   see: "View",
   alt: "Pine valley in the mist, hero image of the Atelier Felix website",
   facts: [

@@ -4,10 +4,13 @@ Page de démonstration : `/design-system` (non indexée).
 
 ## Intention
 
-Un studio de Bourg-Saint-Maurice qui construit des sites web, des agents IA et des
-automatisations pour les entreprises de Savoie. Fil rouge : **la nuit en station**.
-« Vos clients écrivent à 23h. Vos agents répondent. » Les agents sont les phares ambre
-des dameuses qui travaillent sur les pistes pendant que tout le monde dort.
+Un studio basé en Savoie, disponible à distance, qui livre des sites web express et
+automatise les tâches répétitives des entreprises, en France comme à l'étranger.
+Accroche : « Votre site, on s'en occupe. Vos tâches, on les automatise. »
+Vocabulaire : on parle d'automatisations plutôt que d'IA, jamais de saison ni de station ;
+Bourg-Saint-Maurice n'apparaît que dans le pied de page.
+Fil rouge visuel : **la nuit**. Les automatisations sont les phares ambre qui travaillent
+pendant que tout le monde dort.
 
 L'élément mémorable est une seule scène Three.js (`NightScene`) : une nuée de points
 qui reste collée pendant le hero et trois chapitres, et change de forme au scroll.

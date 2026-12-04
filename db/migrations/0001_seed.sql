@@ -8,7 +8,7 @@ ON CONFLICT DO NOTHING;
 --> statement-breakpoint
 INSERT INTO "shop"."offers" ("slug", "name_fr", "name_en", "pitch_fr", "pitch_en", "includes_fr", "includes_en", "price_cents", "quote_only", "hosting_monthly_cents", "position") VALUES
   ('site-express', 'Site express', 'Express website',
-   'Une page sur mesure, en ligne en 7 jours. Pour lancer une activité, une saison ou un événement.', 'One custom page, live in 7 days. To launch a business, a season or an event.',
+   'Une page sur mesure, en ligne en 7 jours. Pour lancer une activité, un projet ou un événement.', 'One custom page, live in 7 days. To launch a business, a project or an event.',
    '{"Une page sur mesure","Formulaire de contact","Adaptée au mobile","En ligne en 7 jours"}',
    '{"One custom page","Contact form","Mobile-ready","Live in 7 days"}',
    49000, false, 2900, 1),

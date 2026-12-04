@@ -14,7 +14,7 @@ import { isLocale, lp } from "@/lib/i18n";
 
 const fr = {
   hero: ["Votre site,", "on s'en occupe.", "Vos tâches,", "on les automatise."],
-  intro: "Un site à créer ou à refaire ? Il est en ligne en 7 jours. Des tâches qui vous prennent des heures chaque semaine ? On les automatise. Pour les entreprises de Savoie, depuis Bourg-Saint-Maurice.",
+  intro: "Un site à créer ou à refaire ? Il est en ligne en 7 jours. Des tâches qui vous prennent des heures chaque semaine ? On les automatise. Basé en Savoie, disponible à distance, où que vous soyez.",
   ctaOrder: "Mon site en 7 jours",
   ctaDiag: "Ce qu'on peut automatiser",
   logLabel: "Ce qui tourne tout seul cette nuit",
@@ -31,7 +31,7 @@ const fr = {
     {
       kicker: "Les réponses aux clients",
       title: ["Vos clients ont leur", "réponse, même à 23h."],
-      text: "Navettes, forfaits, horaires, tarifs : un assistant répond à vos clients jour et nuit, à partir de vos propres infos. Quand il ne sait pas, il vous passe la main.",
+      text: "Accès, horaires, tarifs, disponibilités : un assistant répond à vos clients jour et nuit, à partir de vos propres infos. Quand il ne sait pas, il vous passe la main.",
       facts: [["dès 790 €", "assistant sur votre site"], ["FR / EN", "et d'autres langues si besoin"]],
       href: "/web-ia#ia",
       cta: "Les offres automatisation",
@@ -47,8 +47,8 @@ const fr = {
   ],
   night: {
     label: "Exemples concrets",
-    title: ["Une nuit", "de saison,", "heure par heure."],
-    text: "Cinq métiers de la vallée, ce qui leur prenait du temps, et ce qui tourne maintenant tout seul.",
+    title: ["Une nuit", "ordinaire,", "heure par heure."],
+    text: "Cinq métiers, ce qui leur prenait du temps, et ce qui tourne maintenant tout seul.",
     before: "Avant",
     fix: "Ce que je mets en place",
     goal: "Résultat visé",
@@ -59,7 +59,7 @@ const fr = {
     label: "Qui est derrière",
     title: ["Un développeur,", "pas une agence."],
     lead: "Jérémy, fondateur d'Alpentic. Quatre ans de missions où une erreur coûte cher : trading algorithmique, finance décentralisée, une plateforme à 40 000 utilisateurs.",
-    text: "Aujourd'hui à Bourg-Saint-Maurice, je mets cette rigueur au service des entreprises de Savoie. Un seul interlocuteur, qui se déplace et qui connaît votre saison.",
+    text: "Aujourd'hui basé en Savoie, je mets cette rigueur au service des entreprises, en France comme à l'étranger. Un seul interlocuteur, disponible à distance, qui suit votre projet du premier appel à la mise en ligne.",
     career: [
       { y: "2025–26", r: "Full stack, plateforme blockchain grand public", l: "Lyon" },
       { y: "2024", r: "Full stack, protocole d'échange décentralisé", l: "Suisse" },
@@ -73,7 +73,7 @@ const fr = {
 
 const en: typeof fr = {
   hero: ["Your website,", "we've got it.", "Your busywork,", "we automate it."],
-  intro: "A website to build or rebuild? It's live in 7 days. Tasks that eat hours every week? We automate them. For businesses across Savoie, from Bourg-Saint-Maurice.",
+  intro: "A website to build or rebuild? It's live in 7 days. Tasks that eat hours every week? We automate them. Based in Savoie, available remotely wherever you are.",
   ctaOrder: "My website in 7 days",
   ctaDiag: "What we can automate",
   logLabel: "What runs on its own tonight",
@@ -89,7 +89,7 @@ const en: typeof fr = {
     {
       kicker: "Answering your guests",
       title: ["Your guests get", "an answer, even at 11pm."],
-      text: "Shuttles, lift passes, opening hours, prices: an assistant answers your guests day and night, from your own information. When it doesn't know, it hands over to you.",
+      text: "Directions, opening hours, prices, availability: an assistant answers your guests day and night, from your own information. When it doesn't know, it hands over to you.",
       facts: [["from €790", "assistant on your website"], ["EN / FR", "and more languages if needed"]],
       href: "/web-ia#ia",
       cta: "Automation offers",
@@ -105,8 +105,8 @@ const en: typeof fr = {
   ],
   night: {
     label: "Real examples",
-    title: ["One night", "in peak season,", "hour by hour."],
-    text: "Five businesses in the valley, what used to eat their time, and what now runs on its own.",
+    title: ["One ordinary", "night,", "hour by hour."],
+    text: "Five businesses, what used to eat their time, and what now runs on its own.",
     before: "Before",
     fix: "What I set up",
     goal: "The goal",
@@ -117,7 +117,7 @@ const en: typeof fr = {
     label: "Who's behind it",
     title: ["A developer,", "not an agency."],
     lead: "Jérémy, founder of Alpentic. Four years of work where mistakes are expensive: algorithmic trading, decentralised finance, a platform with 40,000 users.",
-    text: "Now based in Bourg-Saint-Maurice, I bring that rigour to businesses across Savoie. One person to deal with, who comes to you and knows your season.",
+    text: "Now based in Savoie, France, I bring that rigour to businesses in France and abroad. One person to deal with, available remotely, from the first call to going live.",
     career: [
       { y: "2025–26", r: "Full stack, consumer blockchain platform", l: "Lyon" },
       { y: "2024", r: "Full stack, decentralised exchange protocol", l: "Switzerland" },
@@ -158,7 +158,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             </div>
           </header>
 
-          {/* Journal : ce que font des agents pendant une nuit de saison */}
+          {/* Journal : ce qui tourne tout seul pendant une nuit */}
           <section aria-label={t.logLabel} className="px-[var(--gutter)] pb-[18svh] pt-6">
             <div className="grid grid-cols-12 gap-x-[var(--gutter)]">
               <AgentLog locale={lang} className="col-span-12 rounded-[10px] bg-ink/70 p-5 backdrop-blur-md sm:col-span-8 md:col-span-5 lg:col-span-4" />
@@ -199,7 +199,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         </div>
       </div>
 
-      {/* ── Une nuit de saison : les cas concrets, heure par heure */}
+      {/* ── Une nuit : les cas concrets, heure par heure */}
       <section id="nuit" data-hscroll aria-label={t.night.label} className="relative bg-paper motion-reduce:overflow-x-auto">
         <div data-hscroll-track className="flex flex-col gap-[var(--gutter)] px-[var(--gutter)] py-[var(--section)] lg:h-svh lg:w-max lg:flex-row lg:items-stretch lg:py-[12svh]">
           <div className="flex shrink-0 flex-col justify-between lg:w-[34vw] lg:pr-[4vw]">

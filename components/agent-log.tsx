@@ -29,7 +29,7 @@ export default function AgentLog({ className = "", locale }: { className?: strin
           <span className="absolute inset-0 animate-ping rounded-full bg-signal opacity-70 motion-reduce:hidden" />
           <span className="relative h-2 w-2 rounded-full bg-signal" />
         </span>
-        {locale === "en" ? "Tonight in the valley (simulation)" : "Cette nuit, dans la vallée (simulation)"}
+        {locale === "en" ? "Tonight, running on its own (simulation)" : "Cette nuit, en automatique (simulation)"}
       </p>
       <ol className="mt-4 space-y-3" aria-label={locale === "en" ? "Examples of what runs on its own during one night" : "Exemples de ce qui tourne tout seul pendant une nuit"}>
         {rows.map(({ n, entry }, k) => (

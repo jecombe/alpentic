@@ -43,7 +43,7 @@ export const questions: Question[] = [
   },
   {
     key: "taille",
-    ask: "Vous êtes combien dans l'équipe, saisonniers compris ?",
+    ask: "Vous êtes combien dans l'équipe ?",
     choices: ["Seul·e", "2 à 5", "6 à 20", "Plus de 20"],
   },
   {
@@ -85,7 +85,7 @@ const questionsEn: Question[] = [
   },
   {
     key: "taille",
-    ask: "How many people are on the team, seasonal staff included?",
+    ask: "How many people are on the team?",
     choices: ["Just me", "2 to 5", "6 to 20", "More than 20"],
   },
   {

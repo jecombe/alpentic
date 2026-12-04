@@ -23,12 +23,12 @@ function signatureHtml(f: Fields, base: string) {
 <div style="font-size:15px;font-weight:bold">${esc(f.name)}</div>
 <div style="color:${muted}">${esc(f.role)}</div>
 <div style="padding-top:6px">${tel ? `<a href="tel:${tel}" style="${link}">${esc(f.phone)}</a><br>` : ""}<a href="mailto:${esc(f.email)}" style="${link}">${esc(f.email)}</a> · <a href="${SITE}" style="${link}">alpentic.com</a></div>
-<div style="color:${muted};font-size:12px">Sites web · Agents IA · Automatisations · Bourg-Saint-Maurice</div>
+<div style="color:${muted};font-size:12px">Sites web · Automatisations · Bourg-Saint-Maurice</div>
 </td>
 </tr>${
     f.banner
       ? `
-<tr><td colspan="2" style="padding-top:14px"><a href="${SITE}" style="text-decoration:none"><img src="${base}/brand/email-banner.png" width="480" height="120" alt="Alpentic · Vos clients écrivent à 23h. Vos agents répondent." style="display:block;border:0;max-width:100%;height:auto"></a></td></tr>`
+<tr><td colspan="2" style="padding-top:14px"><a href="${SITE}" style="text-decoration:none"><img src="${base}/brand/email-banner.png" width="480" height="120" alt="Alpentic · Votre site, on s'en occupe. Vos tâches, on les automatise." style="display:block;border:0;max-width:100%;height:auto"></a></td></tr>`
       : ""
   }
 </table>`;

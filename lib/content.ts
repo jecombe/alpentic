@@ -13,7 +13,7 @@ export const webOffers: Offer[] = [
   {
     name: "Site express",
     price: "490 €",
-    pitch: "Une page sur mesure, en ligne en 7 jours. Pour lancer une activité, une saison ou un événement.",
+    pitch: "Une page sur mesure, en ligne en 7 jours. Pour lancer une activité, un projet ou un événement.",
     includes: ["Une page sur mesure", "Formulaire de contact", "Adaptée au mobile", "Commandé en ligne, en ligne en 7 jours"],
   },
   {
@@ -40,7 +40,7 @@ export const webOffers: Offer[] = [
 export const iaPillars = [
   { t: "Je fais marcher vos outils", d: "Lodgify, Zenchef, Obat… Vos logiciels savent déjà faire bien plus que ce que vous en utilisez. J'active leurs fonctions automatiques, je les règle et je les teste avec vous." },
   { t: "Je connecte le reste", d: "Vos outils ne se parlent pas entre eux. Je les relie pour que l'info passe toute seule, du formulaire à la facture." },
-  { t: "Je me déplace en Savoie", d: "Basé à Bourg-Saint-Maurice, je viens chez vous pour régler et dépanner. Un interlocuteur qui connaît votre saison, pas un ticket support." },
+  { t: "Disponible à distance", d: "Basé en Savoie, je travaille avec vous en visio, au téléphone ou par message, où que vous soyez. Un interlocuteur qui suit votre dossier, pas un ticket support." },
 ];
 
 export const iaOffers: Offer[] = [
@@ -73,7 +73,7 @@ export const iaOffers: Offer[] = [
     name: "Référent technique",
     price: "200 €/h",
     pitch: "Un expert à l'heure, quand vous en avez besoin.",
-    includes: ["Conseil, réglages, dépannage", "À distance ou chez vous en Savoie", "Frais de déplacement en sus", "Sans abonnement ni engagement"],
+    includes: ["Conseil, réglages, dépannage", "À distance, où que vous soyez", "Sur place en Savoie si besoin", "Sans abonnement ni engagement"],
   },
 ];
 
@@ -81,14 +81,14 @@ export const cases = [
   {
     who: "Conciergerie",
     size: "12 chalets",
-    before: "40 messages par jour en saison. Le code wifi, la navette, l'heure d'arrivée… et des réponses envoyées à 23h.",
+    before: "40 messages par jour aux périodes chargées. Le code wifi, la navette, l'heure d'arrivée… et des réponses envoyées à 23h.",
     fix: "J'active les réponses automatiques du logiciel de réservation déjà en place et je lui écris une base d'infos locales : navettes, forfaits, ESF, parkings, numéros utiles. Messages d'arrivée et de départ automatiques.",
     goal: "La majorité des questions traitées sans vous, en anglais comme en français.",
     tools: ["Lodgify / Hostaway", "Base locale FR/EN", "WhatsApp"],
   },
   {
     who: "Loueur de ski",
-    size: "1 magasin, 6 saisonniers",
+    size: "1 magasin, 6 vendeurs",
     before: "Le téléphone sonne en plein rush du samedi pour demander les horaires et les tarifs. Les réservations en ligne arrivent par mail et sont recopiées à la main.",
     fix: "Les réservations du site arrivent directement dans le planning, avec confirmation et rappel au client la veille. Une FAQ intelligente sur le site répond aux questions de tarifs.",
     goal: "Moins d'appels pendant le rush, zéro réservation oubliée.",
@@ -124,7 +124,7 @@ export const cases = [
 export const webCases: typeof cases = [
   {
     who: "Moniteur de ski indépendant",
-    size: "Seul, 4 mois de saison",
+    size: "Seul, à son compte",
     before: "Pas de site : les clients le trouvent par le bouche-à-oreille, réservent par SMS, et les créneaux se croisent.",
     fix: "Un site express d'une page, en français et en anglais, avec ses cours, ses tarifs et un formulaire de réservation. Commandé en ligne, en ligne la semaine suivante.",
     goal: "Trouvé sur Google dès le premier hiver, réservations au même endroit.",
@@ -140,8 +140,8 @@ export const webCases: typeof cases = [
   },
   {
     who: "Boulangerie-épicerie",
-    size: "Village de station",
-    before: "Les horaires changent avec la saison et personne ne les trouve. Le téléphone sonne pour demander si c'est ouvert.",
+    size: "Commerce de village",
+    before: "Les horaires changent selon les périodes et personne ne les trouve. Le téléphone sonne pour demander si c'est ouvert.",
     fix: "Une page claire avec horaires, commandes de pain pour les chalets et plan d'accès, reliée à la fiche Google. Les horaires se changent en deux clics.",
     goal: "Moins d'appels, des commandes de chalets la veille au soir.",
     tools: ["Site express", "Fiche Google", "Commandes en ligne"],
@@ -169,7 +169,7 @@ const webOffersEn: Offer[] = [
   {
     name: "Express website",
     price: "€490",
-    pitch: "One custom page, live in 7 days. To launch a business, a season or an event.",
+    pitch: "One custom page, live in 7 days. To launch a business, a project or an event.",
     includes: ["One custom page", "Contact form", "Mobile-ready", "Ordered online, live in 7 days"],
   },
   {
@@ -196,7 +196,7 @@ const webOffersEn: Offer[] = [
 const iaPillarsEn: typeof iaPillars = [
   { t: "I make your tools work", d: "Lodgify, Zenchef, Obat… Your software can already do far more than you use it for. I switch on its automatic features, set them up and test them with you." },
   { t: "I connect the rest", d: "Your tools don't talk to each other. I link them so information flows on its own, from the enquiry form to the invoice." },
-  { t: "I come to you in Savoie", d: "Based in Bourg-Saint-Maurice, I come over to set things up and fix them. Someone who knows your season, not a support ticket." },
+  { t: "Available remotely", d: "Based in Savoie, France, I work with you by video call, phone or message, wherever you are. Someone who follows your project, not a support ticket." },
 ];
 
 const iaOffersEn: Offer[] = [
@@ -229,7 +229,7 @@ const iaOffersEn: Offer[] = [
     name: "Technical partner",
     price: "€200/h",
     pitch: "An expert by the hour, whenever you need one.",
-    includes: ["Advice, setup, troubleshooting", "Remote or on site in Savoie", "Travel costs extra", "No subscription or commitment"],
+    includes: ["Advice, setup, troubleshooting", "Remotely, wherever you are", "On site in Savoie if needed", "No subscription or commitment"],
   },
 ];
 
@@ -237,14 +237,14 @@ const casesEn: typeof cases = [
   {
     who: "Concierge service",
     size: "12 chalets",
-    before: "40 messages a day in peak season. The wifi code, the shuttle, check-in time… and replies sent at 11pm.",
+    before: "40 messages a day at busy times. The wifi code, the shuttle, check-in time… and replies sent at 11pm.",
     fix: "I switch on automatic replies in the booking software already in place and write it a local knowledge base: shuttles, lift passes, ski school, parking, useful numbers. Automatic arrival and departure messages.",
     goal: "Most questions handled without you, in English as well as French.",
     tools: ["Lodgify / Hostaway", "Local FR/EN knowledge base", "WhatsApp"],
   },
   {
     who: "Ski rental shop",
-    size: "1 shop, 6 seasonal staff",
+    size: "1 shop, 6 sales staff",
     before: "The phone rings during the Saturday rush to ask about opening hours and prices. Online bookings arrive by email and are copied by hand.",
     fix: "Website bookings land straight in the schedule, with a confirmation and a reminder to the customer the day before. A smart FAQ on the website answers pricing questions.",
     goal: "Fewer calls during the rush, no forgotten bookings.",
@@ -279,7 +279,7 @@ const casesEn: typeof cases = [
 const webCasesEn: typeof cases = [
   {
     who: "Independent ski instructor",
-    size: "Solo, 4-month season",
+    size: "Self-employed",
     before: "No website: clients find him by word of mouth, book by text, and time slots get mixed up.",
     fix: "A one-page express website in English and French, with lessons, prices and a booking form. Ordered online, live the following week.",
     goal: "Found on Google from the first winter, bookings in one place.",
@@ -295,8 +295,8 @@ const webCasesEn: typeof cases = [
   },
   {
     who: "Village bakery and grocery",
-    size: "Ski resort village",
-    before: "Opening hours change with the season and nobody can find them. The phone rings to ask whether it's open.",
+    size: "Village shop",
+    before: "Opening hours change throughout the year and nobody can find them. The phone rings to ask whether it's open.",
     fix: "A clear page with opening hours, bread orders for chalets and directions, linked to the Google profile. Hours change in two clicks.",
     goal: "Fewer calls, chalet orders placed the night before.",
     tools: ["Express website", "Google profile", "Online orders"],

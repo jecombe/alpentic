@@ -12,10 +12,10 @@ import { alternates, isLocale, lp } from "@/lib/i18n";
 const fr = {
   metaTitle: "Offres : sites express et automatisations",
   metaDescription:
-    "Sites web en ligne en 7 jours et automatisation des tâches répétitives pour les entreprises de Bourg-Saint-Maurice et de Savoie : offres détaillées, prix et exemples concrets.",
+    "Sites web en ligne en 7 jours et automatisation des tâches répétitives, à distance, pour les entreprises en France et à l'étranger : offres détaillées, prix et exemples concrets.",
   label: "Offres",
   title: ["Sites express", "& tâches", "automatisées"],
-  intro: "Un site qui donne envie, en ligne en 7 jours, et des automatisations qui vous rendent des heures en pleine saison. Tout est détaillé ici, prix compris.",
+  intro: "Un site qui donne envie, en ligne en 7 jours, et des automatisations qui vous rendent des heures chaque semaine. Tout est détaillé ici, prix compris.",
   jumps: [
     { href: "#offres", label: "Les offres" },
     { href: "#exemples", label: "Exemples concrets" },
@@ -27,7 +27,7 @@ const fr = {
   question: "Vous cherchez plutôt…",
   ia: {
     title: ["Les tâches répétitives,", "automatisées."],
-    text: "Je ne vous vends pas un logiciel de plus. Je fais marcher ceux que vous avez déjà, je connecte le reste, et je reste là pendant la saison.",
+    text: "Je ne vous vends pas un logiciel de plus. Je fais marcher ceux que vous avez déjà, je connecte le reste, et je reste disponible ensuite, à distance.",
     chatCaption: "Messagerie voyageurs · Chalet Les Sorbiers",
     chatNote: "Exemple · réponse rédigée automatiquement à partir de la base d'infos locales",
     stats: [
@@ -49,8 +49,8 @@ const fr = {
     label: (n: number) => `(B) Exemples concrets · (${n})`,
     aria: "Exemples concrets",
     title: ["Ce que ça", "change,", "en vrai."],
-    text: "Cinq situations qu'on retrouve partout en Savoie, des stations aux villes, et ce que j'automatise pour chacune.",
-    textWeb: "Quatre commerces de la vallée, ce qui leur manquait en ligne, et ce que leur nouveau site a changé.",
+    text: "Cinq situations qu'on retrouve partout, de l'artisan à l'agence, et ce que j'automatise pour chacune.",
+    textWeb: "Quatre commerces, ce qui leur manquait en ligne, et ce que leur nouveau site a changé.",
     scroll: "Faites défiler →",
     before: "Avant",
     fix: "Ce que je mets en place",
@@ -63,10 +63,10 @@ const fr = {
 const en: typeof fr = {
   metaTitle: "Offers: express websites and automation",
   metaDescription:
-    "Websites live in 7 days and automation of repetitive tasks for businesses in Bourg-Saint-Maurice and the Tarentaise valley: detailed offers, prices and real examples.",
+    "Websites live in 7 days and automation of repetitive tasks, delivered remotely for businesses in France and abroad: detailed offers, prices and real examples.",
   label: "Offers",
   title: ["Express websites", "&", "automation"],
-  intro: "A website people want to book from, live in 7 days, and automations that give you hours back in peak season. Everything is laid out here, prices included.",
+  intro: "A website people want to book from, live in 7 days, and automations that give you hours back every week. Everything is laid out here, prices included.",
   jumps: [
     { href: "#offres", label: "Offers" },
     { href: "#exemples", label: "Real examples" },
@@ -78,7 +78,7 @@ const en: typeof fr = {
   question: "You're looking for…",
   ia: {
     title: ["Repetitive tasks,", "automated."],
-    text: "I won't sell you yet another piece of software. I make the ones you already have work, connect the rest, and stay on hand through the season.",
+    text: "I won't sell you yet another piece of software. I make the ones you already have work, connect the rest, and stay available afterwards, remotely.",
     chatCaption: "Guest messages · Chalet Les Sorbiers",
     chatNote: "Example · reply written automatically from the local knowledge base",
     stats: [
@@ -100,8 +100,8 @@ const en: typeof fr = {
     label: (n: number) => `(B) Real examples · (${n})`,
     aria: "Real examples",
     title: ["What it", "changes,", "for real."],
-    text: "Five situations you find all over Savoie, from ski resorts to towns, and what I automate for each one.",
-    textWeb: "Four businesses in the valley, what they were missing online, and what their new website changed.",
+    text: "Five situations you find everywhere, from tradespeople to agencies, and what I automate for each one.",
+    textWeb: "Four businesses, what they were missing online, and what their new website changed.",
     scroll: "Scroll →",
     before: "Before",
     fix: "What I set up",

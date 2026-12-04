@@ -25,7 +25,9 @@ const T = {
     close: "Fermer le menu",
     nav: "Navigation",
     write: "Écrire",
-    based: "Basé à",
+    based: "Basé en Savoie",
+    basedShort: "Basé en Savoie",
+    basedPlace: "Disponible à distance",
     switchTo: "English",
     switchLabel: "Read this page in English",
   },
@@ -44,7 +46,9 @@ const T = {
     close: "Close menu",
     nav: "Navigation",
     write: "Email",
-    based: "Based in",
+    based: "Based in Savoie, France",
+    basedShort: "Based in Savoie",
+    basedPlace: "Available remotely",
     switchTo: "Français",
     switchLabel: "Lire cette page en français",
   },
@@ -165,7 +169,7 @@ export default function SiteNav({ locale }: { locale: Locale }) {
           <span className="inline-grid overflow-hidden">
             <span className="[grid-area:1/1] transition-transform duration-500 ease-[var(--ease-out)] group-hover:-translate-y-full">Alpentic</span>
             <span aria-hidden className="[grid-area:1/1] translate-y-full whitespace-nowrap transition-transform duration-500 ease-[var(--ease-out)] group-hover:translate-y-0">
-              Bourg-Saint-Maurice
+              {t.basedShort}
             </span>
           </span>
         </Link>
@@ -272,7 +276,7 @@ export default function SiteNav({ locale }: { locale: Locale }) {
             <div>
               <p className="t-label text-chalk/50">{t.based}</p>
               <p className="mt-2">
-                Bourg-Saint-Maurice
+                {t.basedPlace}
                 <br />
                 <span className="text-chalk/50">
                   <LocalTime />
