@@ -34,7 +34,9 @@ export type ErrorCode =
   | "invalid_agenda"
   | "slot_unavailable"
   | "price_below_offer"
-  | "customer_not_found";
+  | "customer_not_found"
+  | "invalid_milestones"
+  | "milestones_total";
 
 export class ShopError extends Error {
   readonly code: ErrorCode;

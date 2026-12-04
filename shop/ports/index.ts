@@ -8,6 +8,7 @@ import type { Payment, PaymentEvent, PaymentStatus } from "../domain/payment.ts"
 import type { Settings } from "../domain/settings.ts";
 import type { Quoter } from "../domain/sales.ts";
 import type { CustomerKind, Locale, Profile, Role, User } from "../domain/user.ts";
+import type { Milestone, MilestoneInput, MilestoneStatus } from "../domain/milestone.ts";
 
 // ── Persistance ───────────────────────────────────────────────
 
@@ -66,14 +67,14 @@ export interface OrderRepository {
   update(id: string, patch: OrderPatch, expected?: OrderStatus): Promise<Order | null>;
 }
 
-export type NewPayment = { orderId: string; kind: PaymentKind; amountCents: number; providerSessionId: string };
+export type NewPayment = { orderId: string; kind: PaymentKind; amountCents: number; providerSessionId: string; milestoneId?: string | null };
 
 export interface PaymentRepository {
   create(p: NewPayment): Promise<Payment>;
   bySession(sessionId: string): Promise<Payment | null>;
   listByOrder(orderId: string): Promise<Payment[]>;
   // Dernier paiement en attente pour cette étape (pour réutiliser une page de paiement encore ouverte)
-  openFor(orderId: string, kind: PaymentKind): Promise<Payment | null>;
+  openFor(orderId: string, kind: PaymentKind, milestoneId?: string | null): Promise<Payment | null>;
   update(id: string, patch: Partial<Pick<Payment, "status" | "providerPaymentId" | "providerInvoiceId" | "paidAt">>): Promise<void>;
 }
 
@@ -91,6 +92,13 @@ export interface BookingRepository {
   takenBetween(from: Date, to: Date): Promise<Date[]>;
   setStatus(id: string, status: BookingStatus): Promise<void>;
   countLaunch(): Promise<number>;
+}
+
+export interface MilestoneRepository {
+  createMany(orderId: string, list: MilestoneInput[]): Promise<Milestone[]>;
+  forOrder(orderId: string): Promise<Milestone[]>;
+  // Mise à jour conditionnelle : n'agit que si l'étape est encore dans le statut `expected`
+  update(id: string, patch: Partial<Pick<Milestone, "status" | "readyAt" | "paidAt">>, expected: MilestoneStatus): Promise<Milestone | null>;
 }
 
 export interface MessageRepository {
@@ -131,6 +139,7 @@ export type Repos = {
   orders: OrderRepository;
   payments: PaymentRepository;
   messages: MessageRepository;
+  milestones: MilestoneRepository;
   bookings: BookingRepository;
   settings: SettingsRepository;
   jobs: JobQueue;

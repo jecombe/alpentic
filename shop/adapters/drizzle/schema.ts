@@ -149,7 +149,9 @@ export const payments = shop.table(
   {
     id: id(),
     orderId: ref("order_id").notNull().references(() => orders.id),
-    kind: text({ enum: ["deposit", "balance"] }).notNull(),
+    kind: text({ enum: ["deposit", "balance", "milestone"] }).notNull(),
+    // Étape de l'échéancier payée (kind = milestone)
+    milestoneId: ref("milestone_id").references(() => orderMilestones.id),
     amountCents: integer("amount_cents").notNull(),
     status: text({ enum: ["pending", "processing", "paid", "failed", "expired", "refunded"] }).notNull().default("pending"),
     providerSessionId: text("provider_session_id").unique(),
@@ -160,8 +162,8 @@ export const payments = shop.table(
   },
   (t) => [
     index("payments_order").on(t.orderId),
-    // Une étape (acompte ou solde) n'est encaissée qu'une fois
-    uniqueIndex("payments_paid_once").on(t.orderId, t.kind).where(sql`${t.status} = 'paid'`),
+    // Une étape (acompte, solde ou étape de l'échéancier) n'est encaissée qu'une fois
+    uniqueIndex("payments_paid_once").on(t.orderId, t.kind, sql`coalesce(${t.milestoneId}, 0)`).where(sql`${t.status} = 'paid'`),
     check("payments_amount", sql`${t.amountCents} > 0`),
   ],
 );
@@ -191,6 +193,27 @@ export const bookings = shop.table(
 );
 
 // Échanges sur une commande, entre le client et Jérémy
+// Échéancier d'un projet livré par étapes : acompte + étapes = 100 % du prix
+export const orderMilestones = shop.table(
+  "order_milestones",
+  {
+    id: id(),
+    orderId: ref("order_id").notNull().references(() => orders.id),
+    position: integer().notNull(),
+    label: text().notNull(),
+    pct: integer().notNull(),
+    status: text({ enum: ["pending", "ready", "paid"] }).notNull().default("pending"),
+    readyAt: ts("ready_at"),
+    paidAt: ts("paid_at"),
+    createdAt: created(),
+  },
+  (t) => [
+    uniqueIndex("order_milestones_position").on(t.orderId, t.position),
+    check("order_milestones_status", sql`${t.status} IN ('pending', 'ready', 'paid')`),
+    check("order_milestones_pct", sql`${t.pct} BETWEEN 1 AND 99`),
+  ],
+);
+
 export const orderMessages = shop.table(
   "order_messages",
   {

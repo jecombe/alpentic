@@ -17,6 +17,7 @@ import {
 } from "../domain/order.ts";
 import type { OrderMessage } from "../domain/message.ts";
 import type { Payment } from "../domain/payment.ts";
+import type { Milestone } from "../domain/milestone.ts";
 import type { User } from "../domain/user.ts";
 import type { Deps } from "../ports/index.ts";
 import { adminMail, cancelledMail } from "./notifications.ts";
@@ -127,17 +128,23 @@ export async function myOrder(
   d: Deps,
   user: User,
   orderId: string,
-): Promise<{ order: Order; payments: Payment[]; messages: OrderMessage[]; category: Offer["category"] }> {
+): Promise<{ order: Order; payments: Payment[]; messages: OrderMessage[]; milestones: Milestone[]; category: Offer["category"] }> {
   const order = await ownOrder(d, user, orderId);
-  const [payments, messages, offer] = await Promise.all([d.repos.payments.listByOrder(order.id), d.repos.messages.forOrder(order.id), d.repos.offers.byId(order.offerId)]);
+  const [payments, messages, offer, milestones] = await Promise.all([
+    d.repos.payments.listByOrder(order.id),
+    d.repos.messages.forOrder(order.id),
+    d.repos.offers.byId(order.offerId),
+    d.repos.milestones.forOrder(order.id),
+  ]);
   // Une automatisation n'a ni domaine ni aperçu de site : la page client les masque
-  return { order, payments, messages, category: offer?.category ?? "web" };
+  return { order, payments, messages, milestones, category: offer?.category ?? "web" };
 }
 
 // Ouvre (ou rouvre) la page de paiement de l'étape en cours : acompte ou solde
 export async function startPayment(d: Deps, user: User, orderId: string, consent?: PaymentConsent): Promise<string> {
   let order = await ownOrder(d, user, orderId);
-  const due = amountDue(order);
+  const milestones = await d.repos.milestones.forOrder(order.id);
+  const due = amountDue(order, milestones);
   if (!due) throw new ShopError("nothing_to_pay");
 
   // Devis préparé par Jérémy : les CGV s'acceptent ici, avant le premier paiement
@@ -150,7 +157,7 @@ export async function startPayment(d: Deps, user: User, orderId: string, consent
     await d.repos.audit.record({ actorId: user.id, orderId: order.id, action: "order.terms_accepted", data: { waiveWithdrawal: !!updated.withdrawalWaiverAt } });
   }
 
-  const open = await d.repos.payments.openFor(order.id, due.kind);
+  const open = await d.repos.payments.openFor(order.id, due.kind, due.milestoneId);
   if (open?.providerSessionId && open.amountCents === due.cents) {
     const url = await d.payments.openCheckoutUrl(open.providerSessionId);
     if (url) return url;
@@ -166,10 +173,10 @@ export async function startPayment(d: Deps, user: User, orderId: string, consent
 
   const l = user.locale;
   const back = accountUrl(d, l, order.id);
-  const label =
-    l === "en"
-      ? `${due.kind === "deposit" ? `Deposit (${order.depositPct}%)` : "Balance"} · ${order.offerNameEn} · ${order.projectName}`
-      : `${due.kind === "deposit" ? `Acompte (${order.depositPct} %)` : "Solde"} · ${order.offerNameFr} · ${order.projectName}`;
+  const stage = milestones.find((m) => m.id === due.milestoneId);
+  const step = (fr: boolean) =>
+    stage ? (fr ? `Étape ${stage.position} : ${stage.label}` : `Stage ${stage.position}: ${stage.label}`) : due.kind === "deposit" ? (fr ? `Acompte (${order.depositPct} %)` : `Deposit (${order.depositPct}%)`) : fr ? "Solde" : "Balance";
+  const label = l === "en" ? `${step(false)} · ${order.offerNameEn} · ${order.projectName}` : `${step(true)} · ${order.offerNameFr} · ${order.projectName}`;
   const session = await d.payments.createCheckout({
     customerId,
     orderId: order.id,
@@ -181,7 +188,7 @@ export async function startPayment(d: Deps, user: User, orderId: string, consent
     successUrl: `${back}?paiement=ok`,
     cancelUrl: `${back}?paiement=annule`,
   });
-  await d.repos.payments.create({ orderId: order.id, kind: due.kind, amountCents: due.cents, providerSessionId: session.sessionId });
+  await d.repos.payments.create({ orderId: order.id, kind: due.kind, amountCents: due.cents, providerSessionId: session.sessionId, milestoneId: due.milestoneId ?? null });
   await d.repos.audit.record({ actorId: user.id, orderId: order.id, action: "payment.started", data: { kind: due.kind, cents: due.cents } });
   return session.url;
 }

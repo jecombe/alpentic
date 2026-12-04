@@ -6,6 +6,8 @@ export type Payment = {
   id: string;
   orderId: string;
   kind: PaymentKind;
+  // Étape de l'échéancier payée par ce paiement (kind = "milestone")
+  milestoneId: string | null;
   // TTC, en centimes
   amountCents: number;
   status: PaymentStatus;

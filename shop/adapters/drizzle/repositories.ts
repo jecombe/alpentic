@@ -2,6 +2,7 @@
 // Les identifiants sont des nombres en base et des chaînes dans le domaine.
 import { and, asc, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import type { Booking } from "../../domain/booking.ts";
+import type { Milestone } from "../../domain/milestone.ts";
 import type { Offer, OfferInput } from "../../domain/offer.ts";
 import type { Order } from "../../domain/order.ts";
 import type { Payment } from "../../domain/payment.ts";
@@ -24,7 +25,10 @@ type OrderRow = typeof t.orders.$inferSelect;
 const toOrder = (r: OrderRow): Order => ({ ...r, id: String(r.id), userId: String(r.userId), offerId: String(r.offerId), vatRate: Number(r.vatRate) });
 
 type PaymentRow = typeof t.payments.$inferSelect;
-const toPayment = (r: PaymentRow): Payment => ({ ...r, id: String(r.id), orderId: String(r.orderId) });
+const toPayment = (r: PaymentRow): Payment => ({ ...r, id: String(r.id), orderId: String(r.orderId), milestoneId: r.milestoneId === null ? null : String(r.milestoneId) });
+
+type MilestoneRow = typeof t.orderMilestones.$inferSelect;
+const toMilestone = ({ createdAt: _, ...r }: MilestoneRow): Milestone => ({ ...r, id: String(r.id), orderId: String(r.orderId) });
 
 const customerCols = { id: t.users.id, email: t.users.email, name: t.users.name, kind: t.users.kind, company: t.users.company, phone: t.users.phone, locale: t.users.locale };
 const toWithCustomer = (r: { o: OrderRow; c: { id: number; email: string; name: string; kind: "pro" | "particulier"; company: string | null; phone: string | null; locale: "fr" | "en" } }): OrderWithCustomer => ({
@@ -211,7 +215,7 @@ export function drizzleRepos(db: Executor): Repos {
       async create(p) {
         const [row] = await db
           .insert(t.payments)
-          .values({ ...p, orderId: Number(p.orderId) })
+          .values({ ...p, orderId: Number(p.orderId), milestoneId: p.milestoneId ? Number(p.milestoneId) : null })
           .returning();
         return toPayment(row!);
       },
@@ -225,11 +229,18 @@ export function drizzleRepos(db: Executor): Repos {
         const rows = await db.select().from(t.payments).where(eq(t.payments.orderId, n)).orderBy(asc(t.payments.createdAt), asc(t.payments.id));
         return rows.map(toPayment);
       },
-      async openFor(orderId, kind) {
+      async openFor(orderId, kind, milestoneId) {
         const [row] = await db
           .select()
           .from(t.payments)
-          .where(and(eq(t.payments.orderId, Number(orderId)), eq(t.payments.kind, kind), eq(t.payments.status, "pending")))
+          .where(
+            and(
+              eq(t.payments.orderId, Number(orderId)),
+              eq(t.payments.kind, kind),
+              eq(t.payments.status, "pending"),
+              milestoneId ? eq(t.payments.milestoneId, Number(milestoneId)) : isNull(t.payments.milestoneId),
+            ),
+          )
           .orderBy(desc(t.payments.id))
           .limit(1);
         return row ? toPayment(row) : null;
@@ -285,6 +296,33 @@ export function drizzleRepos(db: Executor): Repos {
       async countLaunch() {
         const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(t.bookings).where(and(eq(t.bookings.launch, true), sql`${t.bookings.status} <> 'cancelled'`));
         return r!.n;
+      },
+    },
+
+    milestones: {
+      async createMany(orderId, list) {
+        if (!list.length) return [];
+        const rows = await db
+          .insert(t.orderMilestones)
+          .values(list.map((m, i) => ({ orderId: Number(orderId), position: i + 1, label: m.label, pct: m.pct })))
+          .returning();
+        return rows.map(toMilestone).sort((a, b) => a.position - b.position);
+      },
+      async forOrder(orderId) {
+        const n = num(orderId);
+        if (n === null) return [];
+        const rows = await db.select().from(t.orderMilestones).where(eq(t.orderMilestones.orderId, n)).orderBy(asc(t.orderMilestones.position));
+        return rows.map(toMilestone);
+      },
+      async update(id, patch, expected) {
+        const n = num(id);
+        if (n === null) return null;
+        const [row] = await db
+          .update(t.orderMilestones)
+          .set(patch)
+          .where(and(eq(t.orderMilestones.id, n), eq(t.orderMilestones.status, expected)))
+          .returning();
+        return row ? toMilestone(row) : null;
       },
     },
 

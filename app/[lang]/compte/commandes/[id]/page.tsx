@@ -4,6 +4,7 @@ import { myOrder } from "@/shop/application/orders";
 import { isShopError } from "@/shop/domain/errors";
 import { formatEur } from "@/shop/domain/money";
 import { amountDue, amounts, clientCanCancel, needsConsent, workCanStartOn } from "@/shop/domain/order";
+import { milestoneAmounts } from "@/shop/domain/milestone";
 import { Check } from "@/components/shop/fields";
 import { AccountHeader, Notice } from "@/components/shop/account-header";
 import { ActionForm } from "@/components/shop/form";
@@ -30,12 +31,14 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
     if (isShopError(e)) notFound();
     throw e;
   });
-  const { order, payments, messages, category } = data;
+  const { order, payments, messages, milestones, category } = data;
   const isSite = category === "web";
   const p = t.place;
   const consent = needsConsent(order);
   const a = amounts(order);
-  const due = amountDue(order);
+  const due = amountDue(order, milestones);
+  const stage = milestones.find((m) => m.id === due?.milestoneId);
+  const stageAmounts = a ? milestoneAmounts(a.total, a.deposit, milestones) : [];
   const paiement = (await searchParams).paiement;
   const date = (d: Date) => d.toLocaleDateString(l === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "long", year: "numeric" });
   const startOn = workCanStartOn(order, user.kind);
@@ -52,9 +55,12 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
           {order.number} · {l === "en" ? order.offerNameEn : order.offerNameFr} · {date(order.createdAt)}
         </span>
       </div>
-      <div className="mt-8">
-        <Steps status={order.status} labels={o.steps} />
-      </div>
+      {/* Projet par étapes : l'avancement se lit dans l'échéancier, pas dans la frise d'un site */}
+      {milestones.length === 0 && (
+        <div className="mt-8">
+          <Steps status={order.status} labels={o.steps} />
+        </div>
+      )}
 
       <div className="mt-8 space-y-3">
         {paiement === "ok" && <Notice tone="ok">{o.paidOk}</Notice>}
@@ -66,7 +72,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
         <section className="md:col-span-7">
           <div className="rounded-[6px] bg-chalk p-6 sm:p-8">
             {order.status === "quote_requested" && <p>{o.quoteWait}</p>}
-            {order.status === "in_progress" && <p>{o.inProgress}</p>}
+            {order.status === "in_progress" && !due && <p>{isSite && milestones.length === 0 ? o.inProgress : o.inProgressProject}</p>}
             {order.status === "completed" && <p>{o.completed}</p>}
             {order.status === "cancelled" && <p className="text-muted">{o.cancelled}</p>}
             {order.status === "delivered" && order.previewUrl && (
@@ -80,9 +86,12 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
             {due && consent && <p className="mb-6">{o.quoteReady}</p>}
             {due && (
               <div>
-                <p className="t-label text-muted">{due.kind === "deposit" ? `${o.deposit} (${order.depositPct} %)` : o.balance}</p>
+                <p className="t-label text-muted">
+                  {due.kind === "deposit" ? `${o.deposit} (${order.depositPct} %)` : due.kind === "milestone" ? `${o.stage} ${stage?.position} · ${stage?.label}` : o.balance}
+                </p>
                 <p className="t-h3 mt-1 tabular-nums">{money(due.cents)}</p>
-                <ActionForm action={payAction.bind(null, l, order.id)} submit={due.kind === "deposit" ? o.payDeposit : o.payBalance} tone="signal">
+                {due.kind === "milestone" && <p className="mt-2 text-[0.95rem] text-muted">{o.stageReady}</p>}
+                <ActionForm action={payAction.bind(null, l, order.id)} submit={due.kind === "deposit" ? o.payDeposit : due.kind === "milestone" ? o.payStage : o.payBalance} tone="signal">
                   {consent && (
                     <div className="mb-5 mt-4 space-y-3">
                       {user.kind === "particulier" && (
@@ -148,7 +157,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
                     <span>{formatEur(a.deposit, l)}</span>
                   </p>
                   <p className="flex justify-between gap-4 text-muted">
-                    <span>{o.balance}</span> <span>{formatEur(a.balance, l)}</span>
+                    <span>{milestones.length ? o.stagesTotal : o.balance}</span> <span>{formatEur(a.balance, l)}</span>
                   </p>
                   {order.vatRate === 0 && <p className="pt-1 text-[0.85rem] text-muted">{o.vatNone}</p>}
                   {order.launch && <p className="t-label pt-1 text-ink">★ {o.launch}</p>}
@@ -166,6 +175,29 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
             )}
           </dl>
 
+          {milestones.length > 0 && a && (
+            <div className="border-t border-rule pt-4">
+              <h2 className="t-label text-muted">{o.schedule}</h2>
+              <ol className="mt-2 space-y-2 text-[0.95rem]">
+                <li className="flex justify-between gap-4 tabular-nums">
+                  <span>
+                    {o.scheduleDeposit} ({order.depositPct} %)
+                  </span>
+                  <span>{formatEur(a.deposit, l)}</span>
+                </li>
+                {milestones.map((m, i) => (
+                  <li key={m.id} className="flex justify-between gap-4">
+                    <span>
+                      {o.stage} {m.position} · {m.label}
+                      <span className={`block text-[0.85rem] ${m.status === "ready" ? "text-ink" : "text-muted"}`}>{o.stageStatus[m.status]}</span>
+                    </span>
+                    <span className="tabular-nums">{formatEur(stageAmounts[i] ?? 0, l)}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
           {payments.length > 0 && (
             <div className="border-t border-rule pt-4">
               <h2 className="t-label text-muted">{o.payments}</h2>
@@ -173,7 +205,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
                 {payments.map((p) => (
                   <li key={p.id} className="flex justify-between gap-4">
                     <span>
-                      {p.kind === "deposit" ? o.deposit : o.balance} · {paymentStatusLabel[l][p.status]}
+                      {p.kind === "deposit" ? o.deposit : p.kind === "milestone" ? `${o.stage} ${milestones.find((m) => m.id === p.milestoneId)?.position ?? ""}` : o.balance} · {paymentStatusLabel[l][p.status]}
                     </span>
                     <span>{formatEur(p.amountCents, l)}</span>
                   </li>

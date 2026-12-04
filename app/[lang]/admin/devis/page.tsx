@@ -52,8 +52,15 @@ export default async function AdminNewQuote({ searchParams }: PageProps<"/[lang]
             placeholder={"Formulaire de commande en français et en anglais\nConfirmation automatique au client\nRécapitulatif par e-mail à chaque commande"}
             className="sm:col-span-2"
           />
-          <Field label="Prix (€)" name="price" inputMode="decimal" required />
-          <Field label="Acompte (%)" name="depositPct" type="number" min={1} max={100} defaultValue={settings.depositPct} required />
+          <Field label="Prix total (€)" name="price" inputMode="decimal" required />
+          <Field label="Acompte à la signature (%)" name="depositPct" type="number" min={1} max={100} defaultValue={settings.depositPct} required />
+          <TextArea
+            label="Échéancier (facultatif)"
+            name="milestones"
+            hint="Pour un projet livré par lots : une étape par ligne, « pourcentage | ce qui est livré ». Acompte + étapes = 100 %. Chaque étape se paie quand tu la marques livrée et que le client la valide. Vide : acompte puis solde à la livraison."
+            placeholder={"30 | Lot 1 : demande sur le site → devis automatique\n30 | Lot 2 : relances et factures automatiques\n10 | Recette : 2 semaines en réel, documentation remise"}
+            className="sm:col-span-2 [&_textarea]:min-h-28"
+          />
         </ActionForm>
       )}
     </>

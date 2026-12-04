@@ -1,5 +1,6 @@
 // Implémentations en mémoire de tous les ports : les tests unitaires des cas d'usage
 // tournent sans base, sans Stripe, sans e-mail, en quelques millisecondes.
+import type { Milestone } from "../domain/milestone.ts";
 import { DEFAULT_SETTINGS, type Settings } from "../domain/settings.ts";
 import type { Offer } from "../domain/offer.ts";
 import type { Order } from "../domain/order.ts";
@@ -32,6 +33,7 @@ type State = {
   offers: Offer[];
   orders: Order[];
   payments: Payment[];
+  milestones: Milestone[];
   messages: OrderMessage[];
   bookings: Booking[];
   settings: Settings;
@@ -49,6 +51,7 @@ const emptyState = (): State => ({
   offers: [],
   orders: [],
   payments: [],
+  milestones: [],
   messages: [],
   bookings: [],
   settings: structuredClone(DEFAULT_SETTINGS),
@@ -188,7 +191,7 @@ export function memoryRepos(clock: Clock): { repos: Repos; state: State; tx: Dep
     },
     payments: {
       async create(p) {
-        const pay: Payment = { ...p, id: id(), status: "pending", providerPaymentId: null, providerInvoiceId: null, paidAt: null, createdAt: clock.now() };
+        const pay: Payment = { ...p, milestoneId: p.milestoneId ?? null, id: id(), status: "pending", providerPaymentId: null, providerInvoiceId: null, paidAt: null, createdAt: clock.now() };
         s.payments.push(pay);
         return structuredClone(pay);
       },
@@ -198,8 +201,8 @@ export function memoryRepos(clock: Clock): { repos: Repos; state: State; tx: Dep
       async listByOrder(oid) {
         return structuredClone(s.payments.filter((p) => p.orderId === oid));
       },
-      async openFor(oid, kind) {
-        const list = s.payments.filter((p) => p.orderId === oid && p.kind === kind && p.status === "pending");
+      async openFor(oid, kind, milestoneId) {
+        const list = s.payments.filter((p) => p.orderId === oid && p.kind === kind && p.status === "pending" && p.milestoneId === (milestoneId ?? null));
         return structuredClone(list.at(-1) ?? null);
       },
       async update(pid, patch) {
@@ -235,6 +238,22 @@ export function memoryRepos(clock: Clock): { repos: Repos; state: State; tx: Dep
       },
       async countLaunch() {
         return s.bookings.filter((b) => b.launch && b.status !== "cancelled").length;
+      },
+    },
+    milestones: {
+      async createMany(orderId, list) {
+        const made = list.map((m, i): Milestone => ({ id: id(), orderId, position: i + 1, label: m.label, pct: m.pct, status: "pending", readyAt: null, paidAt: null }));
+        s.milestones.push(...made);
+        return structuredClone(made);
+      },
+      async forOrder(orderId) {
+        return structuredClone(s.milestones.filter((m) => m.orderId === orderId).sort((a, b) => a.position - b.position));
+      },
+      async update(mid, patch, expected) {
+        const m = s.milestones.find((x) => x.id === mid && x.status === expected);
+        if (!m) return null;
+        Object.assign(m, patch);
+        return structuredClone(m);
       },
     },
     messages: {

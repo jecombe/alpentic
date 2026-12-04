@@ -1,5 +1,6 @@
 import { ShopError } from "./errors.ts";
 import { split, type Split } from "./money.ts";
+import { milestoneAmounts, validateMilestones, type Milestone, type MilestoneInput } from "./milestone.ts";
 
 // Cycle de vie d'une commande :
 //   quote_requested ─(prix fixé)→ pending_deposit ─(acompte payé)→ in_progress
@@ -8,7 +9,8 @@ import { split, type Split } from "./money.ts";
 //   tout état non terminé → cancelled
 export type OrderStatus = "quote_requested" | "pending_deposit" | "in_progress" | "delivered" | "completed" | "cancelled";
 export type DomainMode = "own" | "buy" | "later";
-export type PaymentKind = "deposit" | "balance";
+// milestone : une étape d'un échéancier (projet livré par lots)
+export type PaymentKind = "deposit" | "balance" | "milestone";
 // Option choisie à la commande, copiée dans les deux langues
 // priceCents absent sur les commandes passées avant les options payantes
 export type OrderOption = { fr: string; en: string; priceCents?: number };
@@ -69,7 +71,16 @@ export const needsConsent = (o: Pick<Order, "termsAcceptedAt">) => o.termsAccept
 export type PaymentConsent = { acceptTerms: boolean; waiveWithdrawal: boolean };
 
 // Devis préparé par Jérémy après un échange (appel découverte, rendez-vous) : prix déjà fixé
-export type QuoteInput = { customerId: string; offerId: string; projectName: string; brief: string; priceCents: number; depositPct: number };
+export type QuoteInput = {
+  customerId: string;
+  offerId: string;
+  projectName: string;
+  brief: string;
+  priceCents: number;
+  depositPct: number;
+  // Échéancier facultatif : sans étapes, acompte puis solde à la livraison
+  milestones?: MilestoneInput[];
+};
 
 export function validateQuote(q: QuoteInput) {
   const projectName = q.projectName.trim().slice(0, 120);
@@ -78,7 +89,8 @@ export function validateQuote(q: QuoteInput) {
   if (brief.length > 5000) throw new ShopError("brief_too_long", "brief");
   if (!Number.isInteger(q.priceCents) || q.priceCents <= 0) throw new ShopError("invalid_price", "priceCents");
   if (!Number.isInteger(q.depositPct) || q.depositPct < 1 || q.depositPct > 100) throw new ShopError("invalid_deposit", "depositPct");
-  return { ...q, projectName, brief };
+  const milestones = validateMilestones(q.milestones ?? [], q.depositPct);
+  return { ...q, projectName, brief, milestones };
 }
 
 // Le client peut annuler tant qu'il n'a rien payé
@@ -88,11 +100,20 @@ export function amounts(o: Pick<Order, "priceCents" | "vatRate" | "depositPct">)
   return o.priceCents ? split(o.priceCents, o.vatRate, o.depositPct) : null;
 }
 
-// Ce que le client doit payer maintenant, s'il doit quelque chose
-export function amountDue(o: Order): { kind: PaymentKind; cents: number } | null {
+export type AmountDue = { kind: PaymentKind; cents: number; milestoneId?: string };
+
+// Ce que le client doit payer maintenant, s'il doit quelque chose. Avec un échéancier, le solde
+// est remplacé par les étapes : l'étape livrée et pas encore payée.
+export function amountDue(o: Order, milestones: Milestone[] = []): AmountDue | null {
   const a = amounts(o);
   if (!a) return null;
   if (o.status === "pending_deposit") return { kind: "deposit", cents: a.deposit };
+  if (milestones.length) {
+    if (o.status !== "in_progress") return null;
+    const i = milestones.findIndex((m) => m.status === "ready");
+    if (i < 0) return null;
+    return { kind: "milestone", cents: milestoneAmounts(a.total, a.deposit, milestones)[i]!, milestoneId: milestones[i]!.id };
+  }
   if (o.status === "delivered" && a.balance > 0) return { kind: "balance", cents: a.balance };
   return null;
 }

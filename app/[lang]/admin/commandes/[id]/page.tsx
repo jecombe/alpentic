@@ -7,7 +7,8 @@ import { amounts, workCanStartOn } from "@/shop/domain/order";
 import { Field, TextArea } from "@/components/shop/fields";
 import { ActionForm } from "@/components/shop/form";
 import { StatusPill, Steps } from "@/components/shop/order-bits";
-import { adminMessageAction, cancelAction, deliverAction, noteAction, reopenAction, setPriceAction } from "../../actions";
+import { adminMessageAction, cancelAction, deliverAction, milestoneReadyAction, noteAction, reopenAction, setPriceAction } from "../../actions";
+import { milestoneAmounts, nextToDeliver } from "@/shop/domain/milestone";
 import { MessageThread } from "@/components/shop/message-thread";
 import { pageDeps, requirePageAdmin } from "@/lib/shop-session";
 import { paymentStatusLabel, shopText } from "@/lib/shop-i18n";
@@ -15,7 +16,8 @@ import { paymentStatusLabel, shopText } from "@/lib/shop-i18n";
 const ACTIONS: Record<string, string> = {
   "order.placed": "Commande passée",
   "order.priced": "Prix fixé",
-  "order.quoted": "Devis préparé par Jérémy",
+  "order.quoted": "Devis préparé",
+  "milestone.ready": "Étape livrée, à valider",
   "order.terms_accepted": "CGV acceptées par le client",
   "order.delivered": "Livré",
   "order.reopened": "Repassé en production",
@@ -40,8 +42,11 @@ export default async function AdminOrder({ params }: PageProps<"/[lang]/admin/co
     if (isShopError(e) && e.code === "not_found") notFound();
     throw e;
   });
-  const { order: o, payments, audit, messages } = data;
+  const { order: o, payments, audit, messages, milestones } = data;
   const a = amounts(o);
+  const stageAmounts = a ? milestoneAmounts(a.total, a.deposit, milestones) : [];
+  const next = o.status === "in_progress" ? nextToDeliver(milestones) : null;
+  const STAGE = { pending: "À venir", ready: "Livrée, en attente du paiement", paid: "Payée" } as const;
   const date = (d: Date) => d.toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" });
   const startOn = workCanStartOn(o, o.customer.kind);
 
@@ -61,9 +66,12 @@ export default async function AdminOrder({ params }: PageProps<"/[lang]/admin/co
           {o.offerNameFr} · passée le {date(o.createdAt)}
         </span>
       </div>
-      <div className="mt-8 max-w-2xl">
-        <Steps status={o.status} labels={shopText("fr").order.steps} />
-      </div>
+      {/* Projet par étapes : l'avancement se lit dans l'échéancier */}
+      {milestones.length === 0 && (
+        <div className="mt-8 max-w-2xl">
+          <Steps status={o.status} labels={shopText("fr").order.steps} />
+        </div>
+      )}
 
       <div className="mt-12 grid gap-x-[var(--gutter)] gap-y-12 lg:grid-cols-12">
         <div className="space-y-10 lg:col-span-7">
@@ -78,7 +86,38 @@ export default async function AdminOrder({ params }: PageProps<"/[lang]/admin/co
             </section>
           )}
 
-          {o.status === "in_progress" && (
+          {milestones.length > 0 && (
+            <section className="rounded-[6px] bg-chalk p-6">
+              <h2 className="t-h3">Échéancier</h2>
+              <p className="mt-2 text-[0.95rem] text-muted">
+                Acompte de {o.depositPct} % à la signature, puis une étape à la fois : tu la marques livrée, le client la vérifie et la règle pour la valider.
+              </p>
+              <ol className="mt-5 space-y-3 text-[0.95rem]">
+                {milestones.map((m, i) => (
+                  <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-3">
+                    <span>
+                      <span className="t-label text-muted">Étape {m.position} · {m.pct} %</span>
+                      <span className="block">{m.label}</span>
+                      <span className="block text-muted">
+                        {formatEur(stageAmounts[i] ?? 0, "fr")} · {STAGE[m.status]}
+                      </span>
+                    </span>
+                    {next?.id === m.id && (
+                      <ActionForm
+                        action={milestoneReadyAction.bind(null, o.id, m.id)}
+                        submit="Marquer livrée, à valider"
+                        tone="signal"
+                        confirm={`Marquer « ${m.label} » comme livrée ? Le client reçoit un e-mail pour la vérifier et la régler.`}
+                        className="[&>div]:mt-0"
+                      />
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+
+          {o.status === "in_progress" && milestones.length === 0 && (
             <section className="rounded-[6px] bg-chalk p-6">
               <h2 className="t-h3">Livrer</h2>
               <p className="mt-2 text-[0.95rem] text-muted">
@@ -173,22 +212,26 @@ export default async function AdminOrder({ params }: PageProps<"/[lang]/admin/co
                 <dd className="mt-1">{o.withdrawalWaiverAt ? "Renonciation expresse : travaux immédiats" : `Pas de renonciation : travaux à partir du ${startOn.toLocaleDateString("fr-FR")}`}</dd>
               </div>
             )}
-            <div>
-              <dt className="t-label text-muted">Domaine</dt>
-              <dd className="mt-1">
-                {o.domain ?? "—"} <span className="text-muted">({{ own: "le sien", buy: "à acheter", later: "plus tard" }[o.domainMode]})</span>
-              </dd>
-            </div>
+            {milestones.length === 0 && (
+              <div>
+                <dt className="t-label text-muted">Domaine</dt>
+                <dd className="mt-1">
+                  {o.domain ?? "—"} <span className="text-muted">({{ own: "le sien", buy: "à acheter", later: "plus tard" }[o.domainMode]})</span>
+                </dd>
+              </div>
+            )}
             {o.options.length > 0 && (
               <div>
                 <dt className="t-label text-muted">Options choisies</dt>
                 <dd className="mt-1 font-medium">{o.options.map((x) => `${x.fr}${x.priceCents ? ` (+${formatEur(x.priceCents)})` : ""}`).join(", ")}</dd>
               </div>
             )}
-            <div>
-              <dt className="t-label text-muted">Aperçu réservé</dt>
-              <dd className="mt-1 break-all">{o.previewHost}</dd>
-            </div>
+            {milestones.length === 0 && (
+              <div>
+                <dt className="t-label text-muted">Aperçu réservé</dt>
+                <dd className="mt-1 break-all">{o.previewHost}</dd>
+              </div>
+            )}
             <div>
               <dt className="t-label text-muted">Montants</dt>
               <dd className="mt-1 tabular-nums">
@@ -196,9 +239,13 @@ export default async function AdminOrder({ params }: PageProps<"/[lang]/admin/co
                   <>
                     {formatEur(o.priceCents!)} HT · TVA {o.vatRate} % · <strong className="font-medium">{formatEur(a.total)} TTC</strong>
                     <br />
-                    Acompte {o.depositPct} % : {formatEur(a.deposit)} · Solde : {formatEur(a.balance)}
-                    <br />
-                    Hébergement : {formatEur(o.hostingYearlyCents)}/an
+                    Acompte {o.depositPct} % : {formatEur(a.deposit)} · {milestones.length ? `Étapes : ${formatEur(a.balance)}` : `Solde : ${formatEur(a.balance)}`}
+                    {o.hostingYearlyCents > 0 && (
+                      <>
+                        <br />
+                        Hébergement : {formatEur(o.hostingYearlyCents)}/an
+                      </>
+                    )}
                   </>
                 ) : (
                   "À chiffrer"
@@ -215,7 +262,7 @@ export default async function AdminOrder({ params }: PageProps<"/[lang]/admin/co
                 {payments.map((p) => (
                   <li key={p.id} className="flex justify-between gap-4">
                     <span>
-                      {p.kind === "deposit" ? "Acompte" : "Solde"} · {paymentStatusLabel.fr[p.status]}
+                      {p.kind === "deposit" ? "Acompte" : p.kind === "milestone" ? `Étape ${milestones.find((m) => m.id === p.milestoneId)?.position ?? ""}` : "Solde"} · {paymentStatusLabel.fr[p.status]}
                       {p.paidAt && <span className="text-muted"> · {p.paidAt.toLocaleDateString("fr-FR")}</span>}
                     </span>
                     <span>{formatEur(p.amountCents)}</span>

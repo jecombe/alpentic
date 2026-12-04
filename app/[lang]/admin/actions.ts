@@ -7,6 +7,7 @@ import { sendAdminMessage } from "@/shop/application/messages";
 import { setBookingStatus } from "@/shop/application/bookings";
 import { shop } from "@/shop/container";
 import { parseEur } from "@/shop/domain/money";
+import { parseMilestones } from "@/shop/domain/milestone";
 import type { OfferInput } from "@/shop/domain/offer";
 import { attempt, str } from "@/lib/shop-actions";
 import { getUser } from "@/lib/shop-session";
@@ -39,11 +40,16 @@ export async function createQuoteAction(_: FormState, fd: FormData): Promise<For
       brief: str(fd, "brief"),
       priceCents: cents(fd, "price"),
       depositPct: Number(str(fd, "depositPct")),
+      milestones: parseMilestones(str(fd, "milestones")),
     }),
   );
   if (!r.ok) return r.state;
   revalidatePath("/admin");
   redirect(`/admin/commandes/${r.value.id}`);
+}
+
+export async function milestoneReadyAction(orderId: string, milestoneId: string, _: FormState) {
+  return run((d, me) => admin.markMilestoneReady(d, me, orderId, milestoneId), "Étape marquée livrée : le client est prévenu et peut la régler.", `/admin/commandes/${orderId}`);
 }
 
 export async function deliverAction(id: string, _: FormState, fd: FormData) {

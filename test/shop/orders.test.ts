@@ -421,6 +421,95 @@ describe("devis préparé par Jérémy", () => {
   });
 });
 
+describe("échéancier (projet livré par étapes)", () => {
+  const automation: OfferInput = { ...vitrine, slug: "automatisation-pme", category: "automation", nameFr: "Automatisation", nameEn: "Automation", priceCents: 49000, quoteOnly: true, hostingYearlyCents: 0, position: 3 };
+  const plan = (customerId: string, offerId: string) => ({
+    customerId,
+    offerId,
+    projectName: "Devis, relances et factures",
+    brief: "Trois lots",
+    priceCents: 300000,
+    depositPct: 30,
+    milestones: [
+      { label: "Lot 1 : demande → devis automatique", pct: 30 },
+      { label: "Lot 2 : relances et factures", pct: 30 },
+      { label: "Recette finale", pct: 10 },
+    ],
+  });
+
+  it("parcours complet : acompte, chaque étape livrée puis payée, la dernière termine le projet", async () => {
+    const t = await setup();
+    const offer = (await t.deps.repos.offers.create(automation))!;
+    const order = await admin.createQuote(t.deps, t.me, plan(t.client.id, offer.id));
+    const [m1, m2, m3] = (await orders.myOrder(t.deps, t.client, order.id)).milestones;
+    assert.deepEqual([m1!.pct, m2!.pct, m3!.pct], [30, 30, 10]);
+
+    // Acompte : 30 % de 3 000 €, et pas d'aperçu de site pour une automatisation
+    await orders.startPayment(t.deps, t.client, order.id, { acceptTerms: true, waiveWithdrawal: false });
+    assert.equal(t.gateway.checkouts[0]!.amountCents, 90000);
+    assert.equal(await handlePaymentEvent(t.deps, paid("cs_1", 90000)), "advanced");
+    assert.equal((await t.deps.repos.orders.byId(order.id))!.status, "in_progress");
+    assert.equal(t.mem.state.jobs.length, 0, "pas d'instance de site pour une automatisation");
+
+    // Rien à payer tant qu'aucune étape n'est livrée ; on ne saute pas d'étape
+    await assert.rejects(orders.startPayment(t.deps, t.client, order.id), code("nothing_to_pay"));
+    await assert.rejects(admin.markMilestoneReady(t.deps, t.me, order.id, m2!.id), code("invalid_transition"));
+    await assert.rejects(admin.markDelivered(t.deps, t.me, order.id, "https://x.test"), code("invalid_transition"));
+
+    // Étape 1 livrée : le client est prévenu du montant, il paie, l'étape est validée
+    t.mailer.sent.length = 0;
+    await admin.markMilestoneReady(t.deps, t.me, order.id, m1!.id);
+    assert.match(t.mailer.to("jo@chalet.fr")[0]!.text, /900/);
+    await assert.rejects(admin.markMilestoneReady(t.deps, t.me, order.id, m2!.id), code("invalid_transition"), "une étape à la fois");
+    await orders.startPayment(t.deps, t.client, order.id);
+    assert.equal(t.gateway.checkouts[1]!.amountCents, 90000);
+    assert.match(t.gateway.checkouts[1]!.description, /Étape 1 : Lot 1/);
+    assert.equal(await handlePaymentEvent(t.deps, paid("cs_2", 90000)), "advanced");
+    assert.equal((await t.deps.repos.orders.byId(order.id))!.status, "in_progress");
+
+    // Étape 2, puis la recette finale (la dernière absorbe l'arrondi)
+    await admin.markMilestoneReady(t.deps, t.me, order.id, m2!.id);
+    await orders.startPayment(t.deps, t.client, order.id);
+    await handlePaymentEvent(t.deps, paid("cs_3", 90000));
+    await admin.markMilestoneReady(t.deps, t.me, order.id, m3!.id);
+    await orders.startPayment(t.deps, t.client, order.id);
+    assert.equal(t.gateway.checkouts[3]!.amountCents, 30000);
+    t.mailer.sent.length = 0;
+    await handlePaymentEvent(t.deps, paid("cs_4", 30000));
+
+    const done = (await t.deps.repos.orders.byId(order.id))!;
+    assert.equal(done.status, "completed");
+    assert.ok(done.completedAt);
+    assert.match(t.mailer.to("jo@chalet.fr")[0]!.subject, /Projet terminé/);
+    const paidTotal = (await t.deps.repos.payments.listByOrder(order.id)).filter((p) => p.status === "paid").reduce((s, p) => s + p.amountCents, 0);
+    assert.equal(paidTotal, 300000, "acompte + étapes = prix, au centime près");
+  });
+
+  it("refuse un échéancier qui ne fait pas 100 % ou mal écrit", async () => {
+    const t = await setup();
+    const offer = (await t.deps.repos.offers.create(automation))!;
+    const q = plan(t.client.id, offer.id);
+    await assert.rejects(admin.createQuote(t.deps, t.me, { ...q, milestones: q.milestones.slice(0, 2) }), code("milestones_total"));
+    await assert.rejects(admin.createQuote(t.deps, t.me, { ...q, milestones: [{ label: "x", pct: 70 }] }), code("invalid_milestones"));
+    const { parseMilestones } = await import("../../shop/domain/milestone.ts");
+    assert.deepEqual(parseMilestones("30 | Lot 1\n 40 % ; Lot 2 \n\n"), [{ pct: 30, label: "Lot 1" }, { pct: 40, label: "Lot 2" }]);
+    assert.throws(() => parseMilestones("Lot sans pourcentage"), code("invalid_milestones"));
+  });
+
+  it("un paiement d'étape sur une commande annulée est signalé, pas appliqué", async () => {
+    const t = await setup();
+    const offer = (await t.deps.repos.offers.create(automation))!;
+    const order = await admin.createQuote(t.deps, t.me, plan(t.client.id, offer.id));
+    await orders.startPayment(t.deps, t.client, order.id, { acceptTerms: true, waiveWithdrawal: false });
+    await handlePaymentEvent(t.deps, paid("cs_1", 90000));
+    const [m1] = (await orders.myOrder(t.deps, t.client, order.id)).milestones;
+    await admin.markMilestoneReady(t.deps, t.me, order.id, m1!.id);
+    await orders.startPayment(t.deps, t.client, order.id);
+    await admin.cancel(t.deps, t.me, order.id, "le client arrête");
+    assert.equal(await handlePaymentEvent(t.deps, paid("cs_2", 90000)), "needs_attention");
+  });
+});
+
 describe("paiements (webhooks)", () => {
   async function withPending() {
     const t = await setup();

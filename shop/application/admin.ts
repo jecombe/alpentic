@@ -6,7 +6,8 @@ import { validateSettings, type Settings } from "../domain/settings.ts";
 import type { User } from "../domain/user.ts";
 import type { Deps } from "../ports/index.ts";
 import { requireAdmin } from "./auth.ts";
-import { cancelledMail, deliveredMail, quoteReadyMail } from "./notifications.ts";
+import { cancelledMail, deliveredMail, milestoneReadyMail, quoteReadyMail } from "./notifications.ts";
+import { milestoneAmounts, nextToDeliver } from "../domain/milestone.ts";
 
 const link = (d: Deps, l: "fr" | "en", id: string) => `${d.config.baseUrl}${l === "en" ? "/en" : ""}/compte/commandes/${id}`;
 
@@ -19,8 +20,13 @@ export async function orderDetail(d: Deps, me: User | null, id: string) {
   requireAdmin(me);
   const order = await d.repos.orders.withCustomer(id);
   if (!order) throw new ShopError("not_found");
-  const [payments, audit, messages] = await Promise.all([d.repos.payments.listByOrder(id), d.repos.audit.forOrder(id), d.repos.messages.forOrder(id)]);
-  return { order, payments, audit, messages };
+  const [payments, audit, messages, milestones] = await Promise.all([
+    d.repos.payments.listByOrder(id),
+    d.repos.audit.forOrder(id),
+    d.repos.messages.forOrder(id),
+    d.repos.milestones.forOrder(id),
+  ]);
+  return { order, payments, audit, messages, milestones };
 }
 
 async function load(d: Deps, id: string) {
@@ -95,7 +101,13 @@ export async function placeQuote(
       termsAcceptedAt: null,
       withdrawalWaiverAt: null,
     });
-    await repos.audit.record({ actorId, orderId: o.id, action: "order.quoted", data: { offer: offer.slug, priceCents: q.priceCents, depositPct: q.depositPct, ...auditData } });
+    if (q.milestones.length) await repos.milestones.createMany(o.id, q.milestones);
+    await repos.audit.record({
+      actorId,
+      orderId: o.id,
+      action: "order.quoted",
+      data: { offer: offer.slug, priceCents: q.priceCents, depositPct: q.depositPct, ...(q.milestones.length ? { milestones: q.milestones.length } : {}), ...auditData },
+    });
     return o;
   });
   const s = split(q.priceCents, order.vatRate, q.depositPct);
@@ -108,6 +120,8 @@ export async function markDelivered(d: Deps, me: User | null, id: string, previe
   const admin = requireAdmin(me);
   const url = validatePreviewUrl(previewUrl);
   const order = await load(d, id);
+  // Un projet avec échéancier se livre étape par étape (markMilestoneReady), pas d'un bloc
+  if ((await d.repos.milestones.forOrder(id)).length) throw new ShopError("invalid_transition");
   assertTransition(order.status, "delivered");
   const updated = await d.repos.orders.update(id, { status: "delivered", previewUrl: url, deliveredAt: d.clock.now() }, order.status);
   if (!updated) throw new ShopError("invalid_transition");
@@ -115,6 +129,25 @@ export async function markDelivered(d: Deps, me: User | null, id: string, previe
   const a = amounts(updated);
   const c = order.customer;
   await d.mailer.send(deliveredMail(c.email, c.name, updated, a?.balance ?? 0, link(d, c.locale, id), c.locale));
+  return updated;
+}
+
+// Une étape de l'échéancier est livrée : le client est prévenu, il la vérifie puis la règle pour la valider.
+// Les étapes se suivent : seule la prochaine non payée peut être livrée, une fois l'acompte reçu.
+export async function markMilestoneReady(d: Deps, me: User | null, orderId: string, milestoneId: string) {
+  const admin = requireAdmin(me);
+  const order = await load(d, orderId);
+  if (order.status !== "in_progress") throw new ShopError("invalid_transition");
+  const list = await d.repos.milestones.forOrder(orderId);
+  const next = nextToDeliver(list);
+  if (!next || next.id !== milestoneId) throw new ShopError("invalid_transition");
+  const updated = await d.repos.milestones.update(next.id, { status: "ready", readyAt: d.clock.now() }, "pending");
+  if (!updated) throw new ShopError("invalid_transition");
+  await d.repos.audit.record({ actorId: admin.id, orderId, action: "milestone.ready", data: { label: next.label } });
+  const a = amounts(order)!;
+  const amount = milestoneAmounts(a.total, a.deposit, list)[list.findIndex((m) => m.id === next.id)]!;
+  const c = order.customer;
+  await d.mailer.send(milestoneReadyMail(c.email, c.name, order, next.label, amount, link(d, c.locale, orderId), c.locale));
   return updated;
 }
 

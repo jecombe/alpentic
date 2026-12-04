@@ -175,6 +175,47 @@ describe("adaptateurs Drizzle (PostgreSQL)", { skip: !url && "TEST_DATABASE_URL 
     );
   });
 
+  it("échéancier sur la vraie base : étapes payées une à une, chacune une seule fois", async () => {
+    const me = (await deps.repos.users.byEmail("jeremy@alpentic.test"))!;
+    const client = (await deps.repos.users.byEmail("jo@chalet.fr"))!;
+    const offer = (await deps.repos.offers.create({
+      slug: "automatisation-echeancier", category: "automation", nameFr: "Automatisation", nameEn: "Automation", pitchFr: "", pitchEn: "", includesFr: [], includesEn: [],
+      optionsFr: [], optionsEn: [], optionsPriceCents: [], launchPriceCents: null, launchPerkFr: "", launchPerkEn: "", priceCents: 49000, quoteOnly: true, depositPct: null,
+      hostingYearlyCents: 0, active: true, position: 9,
+    }))!;
+    const order = await admin.createQuote(deps, me, {
+      customerId: client.id, offerId: offer.id, projectName: "Lots", brief: "", priceCents: 100000, depositPct: 40,
+      milestones: [{ label: "Lot 1", pct: 35 }, { label: "Lot 2", pct: 25 }],
+    });
+    const pay = async () => {
+      const list = await deps.repos.payments.listByOrder(order.id);
+      const p = list.at(-1)!;
+      return handlePaymentEvent(deps, { id: `evt_${p.providerSessionId}`, type: "paid", sessionId: p.providerSessionId!, paymentId: "pi", invoiceId: null, amountCents: p.amountCents });
+    };
+    await orders.startPayment(deps, client, order.id, { acceptTerms: true, waiveWithdrawal: false });
+    assert.equal(await pay(), "advanced");
+    const [m1, m2] = await deps.repos.milestones.forOrder(order.id);
+    assert.deepEqual([m1!.position, m2!.position], [1, 2]);
+
+    await admin.markMilestoneReady(deps, me, order.id, m1!.id);
+    await orders.startPayment(deps, client, order.id);
+    assert.equal(await pay(), "advanced");
+    await admin.markMilestoneReady(deps, me, order.id, m2!.id);
+    await orders.startPayment(deps, client, order.id);
+    assert.equal(await pay(), "advanced");
+
+    const done = (await deps.repos.orders.byId(order.id))!;
+    assert.equal(done.status, "completed");
+    // TVA à 20 % : 1 200 € TTC, acompte 480, étapes 420 et 300
+    const paid = (await deps.repos.payments.listByOrder(order.id)).filter((p) => p.status === "paid");
+    assert.deepEqual(paid.map((p) => p.amountCents), [48000, 42000, 30000]);
+    assert.deepEqual(paid.map((p) => p.milestoneId), [null, m1!.id, m2!.id]);
+    // Deux encaissements pour la même étape : refusé par la base
+    await assert.rejects(
+      db.execute(sql`INSERT INTO shop.payments (order_id, kind, milestone_id, amount_cents, status) VALUES (${order.id}, 'milestone', ${m1!.id}, 1, 'paid')`),
+    );
+  });
+
   it("un identifiant non numérique ne part pas en base", async () => {
     assert.equal(await deps.repos.orders.byId("1 OR 1=1"), null);
     assert.equal(await deps.repos.users.byId("abc"), null);
