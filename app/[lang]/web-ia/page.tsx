@@ -7,7 +7,7 @@ import { LaunchBanner } from "@/components/launch-banner";
 import { Suspense } from "react";
 import { ForTab, OfferPanel, OfferSwitcher, OfferTabsProvider } from "@/components/offer-tabs";
 import SiteFooter from "@/components/site-footer";
-import { Label, Lines, PageHero, PriceList, SectionHead } from "@/components/ui";
+import { Label, Lines, PageHero, PriceList, RecurringCosts, SectionHead } from "@/components/ui";
 import { contentFor } from "@/lib/content";
 import { alternates, isLocale, lp } from "@/lib/i18n";
 
@@ -46,12 +46,11 @@ const fr = {
     title: ["Un site qui vous ressemble,", "en ligne en 7 jours."],
     text: "Rapide, soigné, facile à mettre à jour. Vous commandez en ligne, réglez un acompte, testez le site sur son aperçu et ne payez le solde que quand il vous plaît.",
     cta: "Commander mon site",
-    care: "Après la mise en ligne, pour chaque site :",
     seoTitle: "Référencement",
     seoBase: "De base, sur toutes les offres : titres et descriptions travaillés pour Google, plan du site, fiche entreprise lisible par les moteurs de recherche.",
     seoAdvanced: "Poussé, sur le site vitrine et le sur mesure : en plus, des pages pensées pour votre ville et votre métier, votre fiche Google Business créée ou reprise, l'inscription et le suivi dans Google Search Console.",
   },
-  pricesNote: "Tarifs HT, ajustés après un premier échange.",
+  pricesNote: "Prix en euros, TVA non applicable (art. 293 B du CGI). Ajustés après un premier échange.",
   cases: {
     label: (n: number) => `(B) Exemples concrets · (${n})`,
     aria: "Exemples concrets",
@@ -102,12 +101,11 @@ const en: typeof fr = {
     title: ["A website that feels like you,", "live in 7 days."],
     text: "Fast, polished, easy to update. Order online, pay a deposit, test the website on its preview and only pay the balance once you love it.",
     cta: "Order my website",
-    care: "Once live, for every website:",
     seoTitle: "SEO",
     seoBase: "Basic, on every offer: titles and descriptions written for Google, a sitemap, and business details search engines can read.",
     seoAdvanced: "Advanced, on the business website and custom build: on top of that, pages written for your town and trade, your Google Business profile set up or taken over, and Google Search Console set up and monitored.",
   },
-  pricesNote: "Prices exclude VAT and are adjusted after a first conversation.",
+  pricesNote: "Prices in euros, VAT not applicable (art. 293 B of the French tax code). Adjusted after a first conversation.",
   cases: {
     label: (n: number) => `(B) Real examples · (${n})`,
     aria: "Real examples",
@@ -133,7 +131,7 @@ export default async function WebIA({ params }: PageProps<"/[lang]/web-ia">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const t = lang === "en" ? en : fr;
-  const { cases, webCases, carePlan, iaOffers, iaPillars, steps, webOffers } = contentFor(lang);
+  const { cases, webCases, webAfter, iaAfter, iaOffers, iaPillars, steps, webOffers } = contentFor(lang);
 
   return (
     <main className="overflow-x-clip">
@@ -220,6 +218,7 @@ export default async function WebIA({ params }: PageProps<"/[lang]/web-ia">) {
               <p data-fade className="mt-5 max-w-md text-muted">{t.ia.offersText}</p>
               <div className="mt-12">
                 <PriceList offers={iaOffers} />
+                <RecurringCosts block={iaAfter} className="mt-6" />
                 <Label className="mt-4">{t.pricesNote}</Label>
                 <p className="mt-10">
                   <Link href={lp(lang, "/commander/rendez-vous")} className="btn-amber">
@@ -249,15 +248,8 @@ export default async function WebIA({ params }: PageProps<"/[lang]/web-ia">) {
                 <p>{t.web.seoBase}</p>
                 <p>{t.web.seoAdvanced}</p>
               </div>
-              {/* Le suivi n'est pas un quatrième choix : il accompagne chaque site après la mise en ligne */}
-              <p className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-[6px] bg-chalk px-5 py-4 text-[0.97rem]">
-                <span className="font-medium">
-                  {carePlan.name} · {carePlan.price}
-                </span>
-                <span className="text-muted">
-                  {t.web.care} {carePlan.includes.join(", ").toLowerCase()}.
-                </span>
-              </p>
+              {/* L'hébergement n'est pas un quatrième choix : il accompagne chaque site après la mise en ligne */}
+              <RecurringCosts block={webAfter} className="mt-6" />
               <Label className="mt-4">{t.pricesNote}</Label>
             </div>
             <SiteTimeline locale={lang} className="mt-14 max-w-3xl" />

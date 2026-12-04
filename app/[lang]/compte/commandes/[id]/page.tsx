@@ -108,7 +108,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
             {order.options.length > 0 && (
               <div>
                 <dt className="t-label text-muted">{o.options}</dt>
-                <dd className="mt-1">{order.options.map((x) => (l === "en" ? x.en : x.fr)).join(", ")}</dd>
+                <dd className="mt-1">{order.options.map((x) => `${l === "en" ? x.en : x.fr}${x.priceCents ? ` (+${formatEur(x.priceCents, l)})` : ""}`).join(", ")}</dd>
               </div>
             )}
             {a && (
@@ -132,12 +132,12 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
                 </dd>
               </div>
             )}
-            {order.hostingMonthlyCents > 0 && (
+            {order.hostingYearlyCents > 0 && (
               <div>
                 <dt className="t-label text-muted">{o.hosting}</dt>
                 <dd className="mt-1 tabular-nums">
-                  {formatEur(order.hostingMonthlyCents, l)}
-                  {o.perMonth}
+                  {formatEur(order.hostingYearlyCents, l)}
+                  {o.perYear}
                 </dd>
               </div>
             )}

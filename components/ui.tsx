@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { Offer } from "@/lib/content";
+import type { Offer, RecurringBlock } from "@/lib/content";
 
 // Primitives du design system (voir DESIGN.md)
 
@@ -110,6 +110,28 @@ export function PriceList({ offers }: { offers: Offer[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+// Ce qui se paie après la mise en ligne : des cartes côte à côte, sans jargon
+export function RecurringCosts({ block, className = "" }: { block: RecurringBlock; className?: string }) {
+  return (
+    <section data-fade className={`rounded-[6px] border border-rule p-5 sm:p-7 ${className}`}>
+      <h3 className="t-label text-muted">{block.title}</h3>
+      <p className="mt-3 max-w-2xl">{block.intro}</p>
+      <ul className={`mt-6 grid gap-4 sm:grid-cols-2 ${block.items.length > 2 ? "lg:grid-cols-3" : ""}`}>
+        {block.items.map((it) => (
+          <li key={it.name} className="rounded-[6px] bg-chalk p-5">
+            <div className="flex flex-col gap-1.5">
+              <p className="font-medium">{it.name}</p>
+              <p className="whitespace-nowrap font-serif text-[1.6rem] font-light leading-none tracking-[-0.02em]">{it.price}</p>
+            </div>
+            {it.tag && <p className="t-label mt-2 inline-block bg-signal px-1.5 py-0.5">{it.tag}</p>}
+            <p className="mt-3 text-[0.95rem] text-muted">{it.text}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

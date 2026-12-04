@@ -1,7 +1,7 @@
 import { ShopError } from "../domain/errors.ts";
 import { split } from "../domain/money.ts";
 import { launchState, priceNow, type LaunchState } from "../domain/launch.ts";
-import type { Offer } from "../domain/offer.ts";
+import { optionsTotal, type Offer } from "../domain/offer.ts";
 import {
   amountDue,
   amounts,
@@ -64,6 +64,7 @@ export async function placeOrder(d: Deps, user: User, offerSlug: string, req: Or
     const now = d.clock.now();
     // Le prix de lancement s'applique tant qu'il reste des places et que l'offre n'est pas finie
     const price = priceNow(offer, launchState(settings, now, await launchUsed(repos)));
+    const picked = r.options.filter((i) => i < offer.optionsFr.length);
     const seq = await repos.orders.nextSequence();
     const o = await repos.orders.create({
       number: orderNumber(now.getFullYear(), seq),
@@ -77,13 +78,14 @@ export async function placeOrder(d: Deps, user: User, offerSlug: string, req: Or
       brief: r.brief,
       domainMode: r.domainMode,
       domain: r.domain,
-      // Seules les options réellement proposées par l'offre sont retenues
-      options: r.options.filter((i) => i < offer.optionsFr.length).map((i) => ({ fr: offer.optionsFr[i]!, en: offer.optionsEn[i] ?? offer.optionsFr[i]! })),
-      priceCents: offer.quoteOnly ? null : price.cents,
+      // Seules les options réellement proposées par l'offre sont retenues, avec leur prix du moment
+      options: picked.map((i) => ({ fr: offer.optionsFr[i]!, en: offer.optionsEn[i] ?? offer.optionsFr[i]!, priceCents: offer.optionsPriceCents[i] ?? 0 })),
+      // Prix fixe : l'offre + les options payantes cochées, l'acompte se calcule sur le tout
+      priceCents: offer.quoteOnly ? null : price.cents + optionsTotal(offer, picked),
       launch: price.launch,
       depositPct: offer.depositPct ?? settings.depositPct,
       vatRate: settings.vatRate,
-      hostingMonthlyCents: offer.hostingMonthlyCents,
+      hostingYearlyCents: offer.hostingYearlyCents,
       previewHost: previewHostFor(r.projectName, seq, settings.previewDomain),
       termsAcceptedAt: now,
       withdrawalWaiverAt: user.kind === "particulier" && r.waiveWithdrawal ? now : null,

@@ -1,5 +1,5 @@
 import { convertToModelMessages, createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage } from "ai";
-import { carePlan, cases, iaOffers, webOffers, type Offer } from "@/lib/content";
+import { cases, iaAfter, iaOffers, webAfter, webOffers, type Offer, type RecurringBlock } from "@/lib/content";
 import { catalog } from "@/shop/application/orders";
 import { formatEur } from "@/shop/domain/money";
 import { shop } from "@/shop/container";
@@ -7,12 +7,16 @@ import { cleanProfile, LIMITS, profileToText } from "@/lib/diagnostic";
 
 const offerLines = (offers: Offer[]) => offers.map((o) => `- ${o.name} (${o.price}) : ${o.pitch} Inclus : ${o.includes.join(", ")}.`).join("\n");
 
+const afterLines = (b: RecurringBlock) => `${b.title} : ${b.intro}\n${b.items.map((i) => `- ${i.name} (${i.price}) : ${i.text}`).join("\n")}`;
+
 const CATALOGUE = `
 SITES WEB
-${offerLines([...webOffers, carePlan])}
+${offerLines(webOffers)}
+${afterLines(webAfter)}
 
 INTÉGRATION IA ET AUTOMATISATION
 ${offerLines(iaOffers)}
+${afterLines(iaAfter)}
 
 EXEMPLES DÉJÀ PROPOSÉS
 ${cases.map((c) => `- ${c.who} (${c.size}) : avant, ${c.before} Solution : ${c.fix} Objectif : ${c.goal}`).join("\n")}
@@ -23,7 +27,7 @@ const LANGUAGE = {
   fr: "",
   en: `
 
-LANGUE : le visiteur est sur la version anglaise du site. Rédige TOUTES tes réponses en anglais britannique naturel (pas de vouvoiement à traduire : ton direct et chaleureux). Les titres deviennent "## What I suggest", "## What changes", "## Indicative budget". Écris les prix à l'anglaise (€490, €29/month). Le bouton s'appelle "Get my free quote".`,
+LANGUE : le visiteur est sur la version anglaise du site. Rédige TOUTES tes réponses en anglais britannique naturel (pas de vouvoiement à traduire : ton direct et chaleureux). Les titres deviennent "## What I suggest", "## What changes", "## Indicative budget". Écris les prix à l'anglaise (€490, €100/year). Le bouton s'appelle "Get my free quote".`,
 };
 
 function instructions(profile: string, lang: "fr" | "en", launch = "") {
@@ -32,7 +36,7 @@ function instructions(profile: string, lang: "fr" | "en", launch = "") {
 Le prospect vient de répondre à un questionnaire :
 ${profile}
 
-Catalogue Alpentic (prix HT, seuls prix que tu peux citer) :
+Catalogue Alpentic (prix en euros, TVA non applicable, seuls prix que tu peux citer) :
 ${CATALOGUE}${launch}
 
 TA PREMIÈRE RÉPONSE : une proposition sur mesure, en français, vouvoiement, ton direct et chaleureux, sans jargon.
@@ -40,7 +44,7 @@ Structure exacte, en Markdown simple :
 1. Une phrase qui reformule son problème avec ses mots et son secteur.
 2. "## Ce que je vous propose" puis 2 ou 3 actions concrètes, chacune en puce "- **Titre court** : explication en une ou deux phrases, en citant l'outil qu'il utilise déjà quand c'est pertinent."
 3. "## Ce que ça change" puis 2 ou 3 puces avec des gains réalistes et prudents (ex. "plusieurs heures par semaine"), jamais de chiffres inventés présentés comme garantis.
-4. "## Budget indicatif" puis une puce par offre du catalogue concernée avec son prix, et une phrase précisant que tout commence par un appel découverte offert pour affiner les besoins, avant un devis chiffré. Ne mentionne le référent technique (200 €/h, frais de déplacement en sus) que si un accompagnement ponctuel est pertinent.
+4. "## Budget indicatif" puis une puce par offre du catalogue concernée avec son prix, et une phrase précisant que tout commence par un appel découverte offert pour affiner les besoins, avant un devis chiffré. Pour un site, ajoute l'hébergement (100 €/an, obligatoire). Pour une automatisation qui utilise l'IA ou un outil payant, précise en une phrase que les frais d'usage (10 à 50 €/mois le plus souvent) sont réglés par le client sur son propre compte, et que chaque automatisation est garantie 30 jours. Ne mentionne le référent technique (90 €/h, frais de déplacement en sus) que si un accompagnement ponctuel est pertinent.
 5. Une dernière phrase qui l'invite à demander son devis gratuit avec le bouton juste en dessous (Jérémy répond sous 24h).
 Maximum 230 mots.
 

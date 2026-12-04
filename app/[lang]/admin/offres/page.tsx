@@ -27,7 +27,7 @@ export default async function AdminOffers() {
               </span>
               <span className="tabular-nums text-muted">
                 {o.quoteOnly && "dès "}
-                {formatEur(o.priceCents)} HT{o.launchPriceCents ? ` (lancement : ${formatEur(o.launchPriceCents)})` : ""} · {o.depositPct ? `acompte ${o.depositPct} %` : "acompte par défaut"} · hébergement {formatEur(o.hostingMonthlyCents)}/mois
+                {formatEur(o.priceCents)}{o.launchPriceCents ? ` (lancement : ${formatEur(o.launchPriceCents)})` : ""} · {o.depositPct ? `acompte ${o.depositPct} %` : "acompte par défaut"} · hébergement {o.hostingYearlyCents ? `${formatEur(o.hostingYearlyCents)}/an` : "aucun"}
               </span>
             </summary>
             <div className="px-5 pb-4">
@@ -57,12 +57,12 @@ function OfferFields({ o }: { o?: Offer }) {
       <Field label="Nom (EN)" name="nameEn" defaultValue={o?.nameEn} />
       <Field label="Identifiant dans l'adresse" name="slug" defaultValue={o?.slug} placeholder="site-vitrine" required />
       <Field label="Ordre d'affichage" name="position" type="number" defaultValue={o?.position ?? 10} />
-      <Field label="Prix HT (€)" name="price" inputMode="decimal" defaultValue={o ? String(o.priceCents / 100) : ""} required />
+      <Field label="Prix (€, hors TVA si elle s'applique)" name="price" inputMode="decimal" defaultValue={o ? String(o.priceCents / 100) : ""} required />
       <Field label="Acompte (%) — vide = réglage général" name="depositPct" type="number" min={1} max={100} defaultValue={o?.depositPct ?? ""} />
-      <Field label="Prix de lancement HT (€) — vide = aucun" name="launchPrice" inputMode="decimal" defaultValue={o?.launchPriceCents ? String(o.launchPriceCents / 100) : ""} hint="Appliqué pendant l'offre de lancement (dates et places dans Réglages)." />
+      <Field label="Prix de lancement (€) — vide = aucun" name="launchPrice" inputMode="decimal" defaultValue={o?.launchPriceCents ? String(o.launchPriceCents / 100) : ""} hint="Appliqué pendant l'offre de lancement (dates et places dans Réglages)." />
       <Field label="Bonus de lancement (FR)" name="launchPerkFr" defaultValue={o?.launchPerkFr} placeholder="Ex. fiche Google Business incluse" />
       <Field label="Bonus de lancement (EN)" name="launchPerkEn" defaultValue={o?.launchPerkEn} />
-      <Field label="Hébergement (€/mois HT)" name="hosting" inputMode="decimal" defaultValue={o ? String(o.hostingMonthlyCents / 100) : "29"} />
+      <Field label="Hébergement (€/an) — 0 = aucun, sinon 100 minimum" name="hosting" inputMode="decimal" defaultValue={o ? String(o.hostingYearlyCents / 100) : "100"} />
       <div className="flex flex-col justify-end gap-2 pb-1">
         <Check name="quoteOnly" defaultChecked={o?.quoteOnly}>
           Sur devis (prix « à partir de »)
@@ -77,6 +77,13 @@ function OfferFields({ o }: { o?: Offer }) {
       <TextArea label="Inclus (EN), une ligne par élément" name="includesEn" defaultValue={o?.includesEn.join("\n")} />
       <TextArea label="Options à cocher (FR), une par ligne" name="optionsFr" defaultValue={o?.optionsFr.join("\n")} hint="Ex. Automatisation IA. Le client les coche en commandant." className="[&_textarea]:min-h-20" />
       <TextArea label="Options à cocher (EN), dans le même ordre" name="optionsEn" defaultValue={o?.optionsEn.join("\n")} className="[&_textarea]:min-h-20" />
+      <TextArea
+        label="Prix des options (€), dans le même ordre"
+        name="optionsPrice"
+        defaultValue={o?.optionsPriceCents.map((c) => String(c / 100)).join("\n")}
+        hint="Une ligne par option. Vide ou 0 = comprise ou chiffrée dans le devis. Ajouté au prix du site quand le client la coche."
+        className="[&_textarea]:min-h-20"
+      />
     </div>
   );
 }

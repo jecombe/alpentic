@@ -10,7 +10,8 @@ export type OrderStatus = "quote_requested" | "pending_deposit" | "in_progress" 
 export type DomainMode = "own" | "buy" | "later";
 export type PaymentKind = "deposit" | "balance";
 // Option choisie à la commande, copiée dans les deux langues
-export type OrderOption = { fr: string; en: string };
+// priceCents absent sur les commandes passées avant les options payantes
+export type OrderOption = { fr: string; en: string; priceCents?: number };
 
 export type Order = {
   id: string;
@@ -31,7 +32,7 @@ export type Order = {
   priceCents: number | null;
   depositPct: number;
   vatRate: number;
-  hostingMonthlyCents: number;
+  hostingYearlyCents: number;
   previewHost: string;
   previewUrl: string | null;
   termsAcceptedAt: Date;

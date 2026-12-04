@@ -55,10 +55,15 @@ describe("adaptateurs Drizzle (PostgreSQL)", { skip: !url && "TEST_DATABASE_URL 
     assert.deepEqual(offers.map((o) => o.slug), ["page-de-lancement", "site-vitrine", "sur-mesure"]);
     const auto = await deps.repos.offers.list({ activeOnly: true, category: "automation" });
     assert.deepEqual(auto.map((o) => [o.slug, o.priceCents, o.launchPriceCents]), [["mise-en-place", 29000, 20300], ["automatisation", 49000, 34300], ["assistant", 79000, 55300]]);
-    assert.equal(offers[1]!.priceCents, 99000);
+    // Grille du 4 décembre 2026 : vitrine à 1 290 €, option CRM à 190 €, hébergement 100 €/an
+    assert.equal(offers[1]!.priceCents, 129000);
     assert.deepEqual(offers[1]!.includesEn.length, 4);
+    assert.deepEqual([offers[1]!.optionsFr, offers[1]!.optionsPriceCents], [["Formulaire relié à votre CRM"], [19000]]);
+    assert.deepEqual(offers.map((o) => o.hostingYearlyCents), [10000, 10000, 10000]);
+    assert.ok(offers[2]!.includesFr.includes("Espace client ou CRM sur mesure"));
+    assert.ok(auto[2]!.includesFr.includes("Garantie 30 jours") && !auto[2]!.includesFr.some((l) => l.includes("chaque semaine")));
     assert.equal(offers[2]!.quoteOnly, true);
-    assert.deepEqual([offers[2]!.optionsFr, offers[2]!.optionsEn], [["Automatisation IA"], ["AI automation"]]);
+    assert.deepEqual([offers[2]!.optionsFr, offers[2]!.optionsEn, offers[2]!.optionsPriceCents], [["Automatisation IA"], ["AI automation"], [0]]);
     // Référencement : de base sur la page de lancement, poussé sur les deux autres
     assert.ok(offers[0]!.includesFr.includes("Référencement de base inclus"));
     assert.ok(offers[1]!.includesFr.some((l) => l.startsWith("Référencement poussé")));
@@ -89,15 +94,15 @@ describe("adaptateurs Drizzle (PostgreSQL)", { skip: !url && "TEST_DATABASE_URL 
     assert.equal(order.previewHost, "chalet-les-cimes-0001.apercu.alpentic.com");
 
     await orders.startPayment(deps, me, order.id);
-    assert.equal(gateway.checkouts[0]!.amountCents, 35640); // 990 € HT → 1 188 € TTC, 30 %
-    const ev = { id: "evt_1", type: "paid" as const, sessionId: "cs_1", paymentId: "pi_1", invoiceId: "in_1", amountCents: 35640 };
+    assert.equal(gateway.checkouts[0]!.amountCents, 46440); // 1 290 € HT → 1 548 € TTC, 30 %
+    const ev = { id: "evt_1", type: "paid" as const, sessionId: "cs_1", paymentId: "pi_1", invoiceId: "in_1", amountCents: 46440 };
     assert.equal(await handlePaymentEvent(deps, ev), "advanced");
     assert.equal(await handlePaymentEvent(deps, ev), "duplicate");
 
     await admin.markDelivered(deps, adminUser, order.id, "https://chalet-les-cimes-0001.apercu.alpentic.com");
     await orders.startPayment(deps, me, order.id);
-    assert.equal(gateway.checkouts[1]!.amountCents, 83160);
-    assert.equal(await handlePaymentEvent(deps, { ...ev, id: "evt_2", sessionId: "cs_2", amountCents: 83160 }), "advanced");
+    assert.equal(gateway.checkouts[1]!.amountCents, 108360);
+    assert.equal(await handlePaymentEvent(deps, { ...ev, id: "evt_2", sessionId: "cs_2", amountCents: 108360 }), "advanced");
 
     const { order: done, payments } = await orders.myOrder(deps, me, order.id);
     assert.equal(done.status, "completed");

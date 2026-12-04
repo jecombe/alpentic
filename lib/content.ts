@@ -18,25 +18,62 @@ export const webOffers: Offer[] = [
   },
   {
     name: "Site vitrine",
-    price: "990 €",
+    price: "1 290 €",
     pitch: "Le site complet d'une entreprise locale, facile à mettre à jour.",
-    includes: ["Jusqu'à 5 pages", "Référencement poussé : local, fiche Google, Search Console", "Version anglaise en option", "Prise en main pour le modifier vous-même"],
+    includes: ["Jusqu'à 5 pages", "Référencement poussé : local, fiche Google, Search Console", "Version anglaise en option", "Prise en main pour le modifier vous-même", "En option : vos demandes envoyées dans votre CRM (+190 €)"],
     tag: "Le plus demandé",
   },
   {
     name: "Sur mesure",
     price: "2 500 €+",
     pitch: "Quand le site doit travailler : réserver, vendre, gérer.",
-    includes: ["Réservation ou paiement en ligne", "Boutique", "Espace client", "Connexion à vos outils", "Référencement poussé inclus", "En option : automatisation IA"],
+    includes: ["Réservation ou paiement en ligne", "Boutique", "Espace client ou CRM sur mesure", "Connexion à vos outils", "Référencement poussé inclus", "En option : automatisation IA"],
   },
 ];
 
-// Après la mise en ligne, chaque site est hébergé et suivi : affiché en note sous les trois choix
-export const carePlan: Offer = {
-  name: "Suivi",
-  price: "29 €/mois",
-  pitch: "Je m'occupe de tout, vous n'y pensez plus.",
-  includes: ["Hébergement rapide", "Sauvegardes et mises à jour", "Petites retouches incluses", "Sans engagement"],
+// Ce qui se paie après la mise en ligne : affiché sous les offres, pour qu'il n'y ait aucune surprise
+export type Recurring = { name: string; price: string; text: string; tag?: string };
+export type RecurringBlock = { title: string; intro: string; items: Recurring[] };
+
+export const webAfter: RecurringBlock = {
+  title: "Après la mise en ligne",
+  intro: "Un site doit être hébergé pour rester en ligne. Vous choisissez l'une des deux formules, et vous pouvez changer quand vous voulez.",
+  items: [
+    {
+      name: "Hébergement",
+      price: "100 €/an",
+      text: "Votre site en ligne, rapide et sécurisé : nom de domaine, certificat de sécurité, sauvegardes et mises à jour compris. Les modifications sont faites à la demande, sur devis.",
+      tag: "Obligatoire, le minimum",
+    },
+    {
+      name: "Suivi",
+      price: "49 €/mois",
+      text: "Tout l'hébergement, plus jusqu'à 1 h de modifications par mois (textes, photos, horaires, petites évolutions). L'heure ne se reporte pas d'un mois sur l'autre. Sans engagement : vous pouvez revenir à l'hébergement seul.",
+    },
+  ],
+};
+
+export const iaAfter: RecurringBlock = {
+  title: "Après la mise en place",
+  intro: "Chaque automatisation est garantie 30 jours après la livraison : si quelque chose ne marche pas, je corrige gratuitement. Ensuite, vous choisissez. Tout est chiffré dans le devis, avant de commencer.",
+  items: [
+    {
+      name: "Frais d'usage",
+      price: "10 à 50 €/mois",
+      text: "L'IA (OpenAI, Anthropic…) et les outils comme Make ou n8n se paient à l'usage. Vous les réglez directement, sur votre propre compte, au prix du fournisseur : je ne prends rien dessus. Le montant dépend des outils et du volume, je l'estime dans le devis.",
+      tag: "Payé à vos fournisseurs",
+    },
+    {
+      name: "Maintenance",
+      price: "dès 49 €/mois",
+      text: "Facultative, sans engagement. Pour 1 à 2 automatisations : je les surveille, je les répare si un outil change, jusqu'à 1 h par mois. Sans maintenance, une réparation se règle au tarif horaire.",
+    },
+    {
+      name: "Maintenance de l'assistant",
+      price: "79 €/mois",
+      text: "Facultative, sans engagement. Je tiens ses réponses à jour (horaires, tarifs, nouveautés) et je vous envoie chaque semaine les questions posées par vos clients.",
+    },
+  ],
 };
 
 export const iaPillars = [
@@ -63,19 +100,19 @@ export const iaOffers: Offer[] = [
     name: "Automatisation",
     price: "490 €+",
     pitch: "Vos outils se passent l'info tout seuls. Prix par workflow.",
-    includes: ["Formulaire → devis → relance", "Planning, avis, factures", "Make, n8n ou Zapier", "Documentation claire"],
+    includes: ["Formulaire → devis → relance", "Planning, avis, factures", "Make, n8n ou Zapier", "Documentation claire", "Garantie 30 jours"],
   },
   {
     name: "Assistant sur votre site",
     price: "790 €+",
     pitch: "Il répond à vos clients jour et nuit, à partir de vos documents.",
-    includes: ["Français et anglais", "Basé sur vos infos, pas sur internet", "Vous passe la main si besoin", "Les questions posées, chaque semaine"],
+    includes: ["Français et anglais", "Basé sur vos infos, pas sur internet", "Vous passe la main si besoin", "Garantie 30 jours"],
   },
   {
     name: "Référent technique",
-    price: "200 €/h",
+    price: "90 €/h",
     pitch: "Un expert à l'heure, quand vous en avez besoin.",
-    includes: ["Conseil, réglages, dépannage", "À distance, où que vous soyez", "Sur place en Savoie si besoin", "Sans abonnement ni engagement"],
+    includes: ["Conseil, réglages, dépannage", "À distance, où que vous soyez", "Sur place en Savoie si besoin", "Facturé par tranche de 30 min"],
   },
 ];
 
@@ -176,24 +213,58 @@ const webOffersEn: Offer[] = [
   },
   {
     name: "Business website",
-    price: "€990",
+    price: "€1,290",
     pitch: "A complete website for a local business, easy to update yourself.",
-    includes: ["Up to 5 pages", "Advanced SEO: local, Google Business profile, Search Console", "French version as an option", "Training so you can edit it yourself"],
+    includes: ["Up to 5 pages", "Advanced SEO: local, Google Business profile, Search Console", "French version as an option", "Training so you can edit it yourself", "Optional: enquiries sent to your CRM (+€190)"],
     tag: "Most requested",
   },
   {
     name: "Custom build",
     price: "€2,500+",
     pitch: "When the website has to work: bookings, sales, management.",
-    includes: ["Online booking or payment", "Online shop", "Customer area", "Connected to your tools", "Advanced SEO included", "Optional: AI automation"],
+    includes: ["Online booking or payment", "Online shop", "Customer area or custom CRM", "Connected to your tools", "Advanced SEO included", "Optional: AI automation"],
   },
 ];
 
-const carePlanEn: Offer = {
-  name: "Care plan",
-  price: "€29/month",
-  pitch: "I look after everything, you never think about it.",
-  includes: ["Fast hosting", "Backups and updates", "Small edits included", "No commitment"],
+const webAfterEn: RecurringBlock = {
+  title: "Once your website is live",
+  intro: "A website needs hosting to stay online. You pick one of the two plans, and you can switch whenever you like.",
+  items: [
+    {
+      name: "Hosting",
+      price: "€100/year",
+      text: "Your website online, fast and secure: domain name, security certificate, backups and updates included. Changes are made on request, quoted first.",
+      tag: "Required, the minimum",
+    },
+    {
+      name: "Care plan",
+      price: "€49/month",
+      text: "Everything in hosting, plus up to 1 hour of changes a month (text, photos, opening hours, small additions). Unused time doesn't carry over. No commitment: you can go back to hosting only.",
+    },
+  ],
+};
+
+const iaAfterEn: RecurringBlock = {
+  title: "Once it's set up",
+  intro: "Every automation comes with a 30-day guarantee after delivery: if something doesn't work, I fix it for free. After that, it's your choice. Everything is costed in the quote, before we start.",
+  items: [
+    {
+      name: "Running costs",
+      price: "€10–50/month",
+      text: "AI (OpenAI, Anthropic…) and tools like Make or n8n are paid by usage. You pay them directly, on your own account, at the provider's price: I take nothing on top. The amount depends on the tools and volume; I estimate it in the quote.",
+      tag: "Paid to your providers",
+    },
+    {
+      name: "Maintenance",
+      price: "from €49/month",
+      text: "Optional, no commitment. For 1 or 2 automations: I monitor them and fix them if a tool changes, up to 1 hour a month. Without it, a fix is billed at the hourly rate.",
+    },
+    {
+      name: "Assistant maintenance",
+      price: "€79/month",
+      text: "Optional, no commitment. I keep its answers up to date (opening hours, prices, news) and send you the questions your customers asked every week.",
+    },
+  ],
 };
 
 const iaPillarsEn: typeof iaPillars = [
@@ -220,19 +291,19 @@ const iaOffersEn: Offer[] = [
     name: "Automation",
     price: "€490+",
     pitch: "Your tools pass information to each other. Priced per workflow.",
-    includes: ["Form → quote → follow-up", "Schedule, reviews, invoices", "Make, n8n or Zapier", "Clear documentation"],
+    includes: ["Form → quote → follow-up", "Schedule, reviews, invoices", "Make, n8n or Zapier", "Clear documentation", "30-day guarantee"],
   },
   {
     name: "Assistant on your website",
     price: "€790+",
     pitch: "It answers your customers day and night, from your own documents.",
-    includes: ["English and French", "Based on your info, not the internet", "Hands over to you when needed", "A weekly summary of the questions asked"],
+    includes: ["English and French", "Based on your info, not the internet", "Hands over to you when needed", "30-day guarantee"],
   },
   {
     name: "Technical partner",
-    price: "€200/h",
+    price: "€90/h",
     pitch: "An expert by the hour, whenever you need one.",
-    includes: ["Advice, setup, troubleshooting", "Remotely, wherever you are", "On site in Savoie if needed", "No subscription or commitment"],
+    includes: ["Advice, setup, troubleshooting", "Remotely, wherever you are", "On site in Savoie if needed", "Billed in 30-minute blocks"],
   },
 ];
 
@@ -321,8 +392,8 @@ const stepsEn: typeof steps = [
 ];
 
 const byLocale = {
-  fr: { webOffers, carePlan, iaOffers, iaPillars, cases, webCases, steps },
-  en: { webOffers: webOffersEn, carePlan: carePlanEn, iaOffers: iaOffersEn, iaPillars: iaPillarsEn, cases: casesEn, webCases: webCasesEn, steps: stepsEn },
+  fr: { webOffers, webAfter, iaAfter, iaOffers, iaPillars, cases, webCases, steps },
+  en: { webOffers: webOffersEn, webAfter: webAfterEn, iaAfter: iaAfterEn, iaOffers: iaOffersEn, iaPillars: iaPillarsEn, cases: casesEn, webCases: webCasesEn, steps: stepsEn },
 };
 
 export const contentFor = (locale: "fr" | "en") => byLocale[locale];

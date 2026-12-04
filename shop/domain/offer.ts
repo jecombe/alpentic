@@ -17,6 +17,8 @@ export type Offer = {
   // Options proposées à la commande (ex. « Automatisation IA »), même ordre dans les deux langues
   optionsFr: string[];
   optionsEn: string[];
+  // Prix de chaque option, même ordre, en centimes : 0 = comprise ou chiffrée dans le devis
+  optionsPriceCents: number[];
   // Hors taxes, en centimes. Sur devis : prix « à partir de ».
   priceCents: number;
   // Prix pendant l'offre de lancement (null : pas de prix de lancement pour cette offre)
@@ -27,23 +29,33 @@ export type Offer = {
   quoteOnly: boolean;
   // Acompte propre à l'offre ; null = réglage général
   depositPct: number | null;
-  hostingMonthlyCents: number;
+  // Hébergement après la mise en ligne, par an : 0 = aucun, sinon au moins MIN_HOSTING_YEARLY_CENTS
+  hostingYearlyCents: number;
   active: boolean;
   position: number;
 };
 
 export type OfferInput = Omit<Offer, "id">;
 
+// 100 € par an : le plancher annoncé sur le site et dans les CGV
+export const MIN_HOSTING_YEARLY_CENTS = 10000;
+
 export const offerName = (o: Pick<Offer, "nameFr" | "nameEn">, l: Locale) => (l === "en" ? o.nameEn : o.nameFr);
 
 const lines = (a: string[]) => a.map((s) => s.trim()).filter(Boolean).slice(0, 12);
 
-// Les options vont par paires FR / EN : une option sans traduction reprend le libellé français
-function options(fr: string[], en: string[]) {
-  const optionsFr = lines(fr).slice(0, 6);
+// Les options vont par paires FR / EN, avec leur prix : une option sans traduction reprend le libellé français,
+// une option sans prix vaut 0. Les lignes vides sont ignorées en gardant l'alignement libellé ↔ prix.
+function options(fr: string[], en: string[], prices: number[]) {
+  const kept = fr.map((label, i) => ({ label: label.trim(), i })).filter((x) => x.label).slice(0, 6);
   const enLines = lines(en);
-  return { optionsFr, optionsEn: optionsFr.map((label, i) => enLines[i] || label) };
+  const optionsPriceCents = kept.map((x) => prices[x.i] ?? 0);
+  if (optionsPriceCents.some((c) => !Number.isInteger(c) || c < 0)) throw new ShopError("invalid_price", "optionsPrice");
+  return { optionsFr: kept.map((x) => x.label), optionsEn: kept.map((x, j) => enLines[j] || x.label), optionsPriceCents };
 }
+
+// Total des options cochées (indices hors de l'offre ignorés)
+export const optionsTotal = (o: Pick<Offer, "optionsPriceCents">, picked: number[]) => picked.reduce((sum, i) => sum + (o.optionsPriceCents[i] ?? 0), 0);
 
 export function validateOffer(o: OfferInput): OfferInput {
   const slug = o.slug.trim().toLowerCase();
@@ -52,7 +64,8 @@ export function validateOffer(o: OfferInput): OfferInput {
   const nameEn = o.nameEn.trim() || nameFr;
   if (!nameFr) throw new ShopError("offer_name_required", "nameFr");
   if (!Number.isInteger(o.priceCents) || o.priceCents <= 0) throw new ShopError("invalid_price", "priceCents");
-  if (!Number.isInteger(o.hostingMonthlyCents) || o.hostingMonthlyCents < 0) throw new ShopError("invalid_price", "hostingMonthlyCents");
+  const h = o.hostingYearlyCents;
+  if (!Number.isInteger(h) || h < 0 || (h > 0 && h < MIN_HOSTING_YEARLY_CENTS)) throw new ShopError("invalid_price", "hostingYearlyCents");
   if (o.launchPriceCents !== null && (!Number.isInteger(o.launchPriceCents) || o.launchPriceCents <= 0 || o.launchPriceCents >= o.priceCents)) {
     throw new ShopError("invalid_launch", "launchPrice");
   }
@@ -69,7 +82,7 @@ export function validateOffer(o: OfferInput): OfferInput {
     pitchEn: o.pitchEn.trim(),
     includesFr: lines(o.includesFr),
     includesEn: lines(o.includesEn),
-    ...options(o.optionsFr, o.optionsEn),
+    ...options(o.optionsFr, o.optionsEn, o.optionsPriceCents ?? []),
     launchPerkFr: o.launchPerkFr.trim(),
     launchPerkEn: o.launchPerkEn.trim() || o.launchPerkFr.trim(),
     position: Number.isInteger(o.position) ? o.position : 0,

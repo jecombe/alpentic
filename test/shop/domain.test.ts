@@ -137,7 +137,7 @@ describe("utilisateurs, réglages, offres", () => {
   });
 
   it("valide une offre", () => {
-    const o = { slug: "site-vitrine", category: "web" as const, nameFr: "Site", nameEn: "", pitchFr: "", pitchEn: "", includesFr: [" a ", ""], includesEn: [], optionsFr: [], optionsEn: [], launchPriceCents: null, launchPerkFr: "", launchPerkEn: "", priceCents: 99000, quoteOnly: false, depositPct: null, hostingMonthlyCents: 2900, active: true, position: 1 };
+    const o = { slug: "site-vitrine", category: "web" as const, nameFr: "Site", nameEn: "", pitchFr: "", pitchEn: "", includesFr: [" a ", ""], includesEn: [], optionsFr: [], optionsEn: [], optionsPriceCents: [], launchPriceCents: null, launchPerkFr: "", launchPerkEn: "", priceCents: 99000, quoteOnly: false, depositPct: null, hostingYearlyCents: 10000, active: true, position: 1 };
     const v = validateOffer(o);
     assert.equal(v.nameEn, "Site");
     assert.deepEqual(v.includesFr, ["a"]);
@@ -146,8 +146,15 @@ describe("utilisateurs, réglages, offres", () => {
     const withOptions = validateOffer({ ...o, optionsFr: ["Automatisation IA", "", " Boutique "], optionsEn: ["AI automation"] });
     assert.deepEqual(withOptions.optionsFr, ["Automatisation IA", "Boutique"]);
     assert.deepEqual(withOptions.optionsEn, ["AI automation", "Boutique"]);
+    // Les prix restent alignés sur les libellés, même quand une ligne vide est retirée ; sans prix = 0
+    assert.deepEqual(validateOffer({ ...o, optionsFr: ["CRM", "", "Boutique"], optionsEn: [], optionsPriceCents: [19000, 5000] }).optionsPriceCents, [19000, 0]);
+    assert.throws(() => validateOffer({ ...o, optionsFr: ["CRM"], optionsPriceCents: [-1] }), code("invalid_price"));
     assert.throws(() => validateOffer({ ...o, priceCents: 0 }), code("invalid_price"));
     assert.throws(() => validateOffer({ ...o, depositPct: 150 }), code("invalid_deposit"));
+    // Hébergement : aucun, ou au moins 100 € par an
+    assert.throws(() => validateOffer({ ...o, hostingYearlyCents: 2900 }), code("invalid_price"));
+    assert.equal(validateOffer({ ...o, hostingYearlyCents: 0 }).hostingYearlyCents, 0);
+    assert.equal(validateOffer({ ...o, hostingYearlyCents: 15000 }).hostingYearlyCents, 15000);
   });
 });
 
@@ -170,7 +177,7 @@ describe("offre de lancement", () => {
     assert.deepEqual(priceNow({ priceCents: 49000, launchPriceCents: null }, on), { cents: 49000, launch: false });
   });
   it("refuse un prix de lancement supérieur au prix normal et des réglages invalides", () => {
-    const base = { slug: "x", category: "web" as const, nameFr: "X", nameEn: "", pitchFr: "", pitchEn: "", includesFr: [], includesEn: [], optionsFr: [], optionsEn: [], launchPriceCents: 50000, launchPerkFr: "", launchPerkEn: "", priceCents: 49000, quoteOnly: false, depositPct: null, hostingMonthlyCents: 0, active: true, position: 1 };
+    const base = { slug: "x", category: "web" as const, nameFr: "X", nameEn: "", pitchFr: "", pitchEn: "", includesFr: [], includesEn: [], optionsFr: [], optionsEn: [], optionsPriceCents: [], launchPriceCents: 50000, launchPerkFr: "", launchPerkEn: "", priceCents: 49000, quoteOnly: false, depositPct: null, hostingYearlyCents: 0, active: true, position: 1 };
     assert.throws(() => validateOffer(base), code("invalid_launch"));
     const settings = { depositPct: 30, vatRate: 0, previewDomain: "a.b", ordersOpen: true, launchEndsOn: "31/03/2027", launchSlots: 10, agenda: DEFAULT_AGENDA };
     assert.throws(() => validateSettings(settings), code("invalid_launch"));

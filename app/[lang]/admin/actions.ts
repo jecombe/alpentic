@@ -56,13 +56,15 @@ function offerFromForm(fd: FormData): OfferInput {
     includesEn: str(fd, "includesEn").split("\n"),
     optionsFr: str(fd, "optionsFr").split("\n"),
     optionsEn: str(fd, "optionsEn").split("\n"),
+    // Aligné ligne à ligne sur optionsFr : vide = 0, illisible = -1 (refusé par le domaine)
+    optionsPriceCents: str(fd, "optionsPrice").split("\n").map((l) => (l.trim() ? (parseEur(l) ?? -1) : 0)),
     priceCents: cents(fd, "price"),
     launchPriceCents: str(fd, "launchPrice").trim() ? cents(fd, "launchPrice") : null,
     launchPerkFr: str(fd, "launchPerkFr"),
     launchPerkEn: str(fd, "launchPerkEn"),
     quoteOnly: fd.get("quoteOnly") === "on",
     depositPct: intOrNull(str(fd, "depositPct")),
-    hostingMonthlyCents: parseEur(str(fd, "hosting") || "0") ?? -1,
+    hostingYearlyCents: parseEur(str(fd, "hosting") || "0") ?? -1,
     active: fd.get("active") === "on",
     position: Number(str(fd, "position") || 0),
   };

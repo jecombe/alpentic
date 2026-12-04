@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { catalog, type CatalogEntry } from "@/shop/application/orders";
 import { formatEur } from "@/shop/domain/money";
 import { SiteTimeline } from "@/components/diagrams";
+import { RecurringCosts } from "@/components/ui";
+import { contentFor } from "@/lib/content";
 import { LaunchBanner } from "@/components/launch-banner";
 import { OfferPanel, OfferSwitcher, OfferTabsProvider } from "@/components/offer-tabs";
 import { AccountHeader, Loading, Notice } from "@/components/shop/account-header";
@@ -43,6 +45,7 @@ async function Content({ l, searchParams }: { l: Locale; searchParams: PageProps
   const d = await pageDeps();
   const [user, cat, auto, sp] = await Promise.all([getUser(), catalog(d, "web"), catalog(d, "automation"), searchParams]);
   const chosen = cat.offers.find((o) => o.slug === sp.offre);
+  const after = contentFor(l);
 
   return (
     <>
@@ -65,6 +68,7 @@ async function Content({ l, searchParams }: { l: Locale; searchParams: PageProps
                   </li>
                 ))}
               </ul>
+              <RecurringCosts block={after.iaAfter} className="mt-[var(--gutter)]" />
               <div className="mt-[var(--gutter)] flex flex-wrap items-center justify-between gap-4 rounded-[6px] border border-rule px-6 py-5">
                 <p className="max-w-xl">{t.book.discovery}</p>
                 <Link href={lp(l, "/commander/rendez-vous")} className="btn-amber">
@@ -80,6 +84,7 @@ async function Content({ l, searchParams }: { l: Locale; searchParams: PageProps
                   </li>
                 ))}
               </ul>
+              <RecurringCosts block={after.webAfter} className="mt-[var(--gutter)]" />
               <section className="mt-16 border-t border-rule pt-4">
                 <h2 className="t-label text-muted">{p.howTitle}</h2>
                 <SiteTimeline locale={l} depositPct={cat.depositPct} className="mt-6" />
@@ -128,7 +133,8 @@ async function Content({ l, searchParams }: { l: Locale; searchParams: PageProps
                       {(l === "en" ? chosen.optionsEn : chosen.optionsFr).map((label, i) => (
                         <label key={label} className="flex cursor-pointer items-center gap-3 rounded-[6px] border border-rule bg-chalk px-4 py-3 text-[0.97rem] has-[:checked]:border-ink">
                           <input type="checkbox" name="option" value={i} className="accent-ink" />
-                          {label}
+                          <span className="flex-1">{label}</span>
+                          {(chosen.optionsPriceCents[i] ?? 0) > 0 && <span className="tabular-nums text-muted">+{formatEur(chosen.optionsPriceCents[i]!, l)}</span>}
                         </label>
                       ))}
                     </div>
@@ -194,14 +200,23 @@ function OfferCard({ o, l, vat, href, cta }: { o: CatalogEntry; l: Locale; vat: 
       <p className="t-label mt-2 text-muted">
         {o.quoteOnly ? p.quote : `${p.depositOf} ${o.depositPct} % · ${formatEur(o.depositCents, l)}`}
       </p>
+      {o.hostingYearlyCents > 0 && (
+        <p className="t-label mt-1 text-muted">
+          {p.hostingThen} {formatEur(o.hostingYearlyCents, l)}
+          {shopText(l).order.perYear}
+        </p>
+      )}
       <ul className="mt-5 space-y-1.5 border-t border-rule pt-4 text-[0.95rem]">
         {(l === "en" ? o.includesEn : o.includesFr).map((i) => (
           <li key={i}>— {i}</li>
         ))}
         {o.launch && (l === "en" ? o.launchPerkEn : o.launchPerkFr) && <li className="font-medium">★ {l === "en" ? o.launchPerkEn : o.launchPerkFr}</li>}
-        {(l === "en" ? o.optionsEn : o.optionsFr).map((i) => (
+        {(l === "en" ? o.optionsEn : o.optionsFr).map((i, k) => (
           <li key={i} className="flex flex-wrap items-center gap-2 pt-1">
-            <span>+ {i}</span>
+            <span>
+              + {i}
+              {(o.optionsPriceCents[k] ?? 0) > 0 && <span className="tabular-nums text-muted"> · {formatEur(o.optionsPriceCents[k]!, l)}</span>}
+            </span>
             <span className="t-label rounded-full bg-signal px-2 py-0.5 text-ink">{p.optionTag}</span>
           </li>
         ))}

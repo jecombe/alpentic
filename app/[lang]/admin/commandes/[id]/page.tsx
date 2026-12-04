@@ -180,7 +180,7 @@ export default async function AdminOrder({ params }: PageProps<"/[lang]/admin/co
             {o.options.length > 0 && (
               <div>
                 <dt className="t-label text-muted">Options choisies</dt>
-                <dd className="mt-1 font-medium">{o.options.map((x) => x.fr).join(", ")}</dd>
+                <dd className="mt-1 font-medium">{o.options.map((x) => `${x.fr}${x.priceCents ? ` (+${formatEur(x.priceCents)})` : ""}`).join(", ")}</dd>
               </div>
             )}
             <div>
@@ -196,7 +196,7 @@ export default async function AdminOrder({ params }: PageProps<"/[lang]/admin/co
                     <br />
                     Acompte {o.depositPct} % : {formatEur(a.deposit)} · Solde : {formatEur(a.balance)}
                     <br />
-                    Hébergement : {formatEur(o.hostingMonthlyCents)}/mois
+                    Hébergement : {formatEur(o.hostingYearlyCents)}/an
                   </>
                 ) : (
                   "À chiffrer"

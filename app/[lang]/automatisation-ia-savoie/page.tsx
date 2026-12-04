@@ -47,7 +47,8 @@ const fr = {
   faqLabel: "Questions fréquentes",
   faq: [
     { q: "Faut-il changer de logiciels ?", a: "Non. Je pars de ce que vous utilisez déjà et je relie vos outils entre eux. Je ne propose un nouvel outil que s'il vous fait vraiment gagner du temps." },
-    { q: "Combien coûte une automatisation ?", a: "Une automatisation démarre à 490 € HT par workflow, un assistant sur votre site à 790 € HT. Le premier appel est offert, et vous recevez un devis chiffré avant tout engagement." },
+    { q: "Combien coûte une automatisation ?", a: "Une automatisation démarre à 490 € par workflow, un assistant sur votre site à 790 €. Le premier appel est offert, et vous recevez un devis chiffré avant tout engagement." },
+    { q: "Y a-t-il des frais chaque mois ?", a: "Seulement les frais d'usage des outils : l'IA et des services comme Make ou Zapier se paient à l'usage, directement sur votre compte, au prix du fournisseur. Le plus souvent 10 à 50 € par mois, estimés dans le devis. Chaque automatisation est garantie 30 jours ; ensuite, la maintenance (dès 49 € par mois) est facultative." },
     { q: "Et mes données ?", a: "Les automatisations travaillent à partir de vos informations, dans vos outils. Rien n'est revendu, et vous gardez la main sur tout ce qui part à vos clients." },
     { q: "Vous venez sur place ?", a: "Oui, en Savoie et en Haute-Savoie quand c'est utile : installation, formation, dépannage. Le reste se fait à distance, ce qui permet d'avancer vite." },
   ],
@@ -89,7 +90,8 @@ const en: typeof fr = {
   faqLabel: "Frequently asked questions",
   faq: [
     { q: "Do I need to change my software?", a: "No. I start from what you already use and connect your tools together. I only suggest a new tool if it really saves you time." },
-    { q: "How much does an automation cost?", a: "An automation starts at €490 excl. VAT per workflow, an assistant on your website at €790 excl. VAT. The first call is free, and you get a costed quote before any commitment." },
+    { q: "How much does an automation cost?", a: "An automation starts at €490 per workflow, an assistant on your website at €790. The first call is free, and you get a costed quote before any commitment." },
+    { q: "Are there monthly costs?", a: "Only the tools' running costs: AI and services like Make or Zapier are paid by usage, directly on your own account, at the provider's price. Usually €10 to €50 a month, estimated in the quote. Every automation has a 30-day guarantee; after that, maintenance (from €49 a month) is optional." },
     { q: "What about my data?", a: "Automations work from your information, inside your tools. Nothing is resold, and you stay in control of everything sent to your customers." },
     { q: "Do you come on site?", a: "Yes, across Savoie and Haute-Savoie when it helps: setup, training, troubleshooting. The rest happens remotely, which keeps things moving fast." },
   ],

@@ -14,10 +14,10 @@ import { testDeps } from "../../shop/testing/memory.ts";
 const code = (c: string) => (e: unknown) => (e as { code?: string }).code === c;
 
 const vitrine: OfferInput = {
-  slug: "site-vitrine", category: "web", nameFr: "Site vitrine", nameEn: "Business website", pitchFr: "", pitchEn: "", includesFr: [], includesEn: [], optionsFr: [], optionsEn: [], launchPriceCents: null, launchPerkFr: "", launchPerkEn: "",
-  priceCents: 99000, quoteOnly: false, depositPct: null, hostingMonthlyCents: 2900, active: true, position: 1,
+  slug: "site-vitrine", category: "web", nameFr: "Site vitrine", nameEn: "Business website", pitchFr: "", pitchEn: "", includesFr: [], includesEn: [], optionsFr: [], optionsEn: [], optionsPriceCents: [], launchPriceCents: null, launchPerkFr: "", launchPerkEn: "",
+  priceCents: 99000, quoteOnly: false, depositPct: null, hostingYearlyCents: 10000, active: true, position: 1,
 };
-const surMesure: OfferInput = { ...vitrine, slug: "sur-mesure", nameFr: "Sur mesure", nameEn: "Custom", priceCents: 250000, quoteOnly: true, position: 2, optionsFr: ["Automatisation IA"], optionsEn: ["AI automation"] };
+const surMesure: OfferInput = { ...vitrine, slug: "sur-mesure", nameFr: "Sur mesure", nameEn: "Custom", priceCents: 250000, quoteOnly: true, position: 2, optionsFr: ["Automatisation IA"], optionsEn: ["AI automation"], optionsPriceCents: [0] };
 const request = { projectName: "Chalet Les Cimes", brief: "Un site pour louer le chalet", domainMode: "own" as const, domain: "chalet-cimes.fr", acceptTerms: true, waiveWithdrawal: false };
 
 async function setup() {
@@ -175,10 +175,23 @@ describe("options", () => {
   it("garde les options cochées, en français et en anglais, et ignore celles qui n'existent pas", async () => {
     const t = await setup();
     const o = await orders.placeOrder(t.deps, t.client, "sur-mesure", { ...request, options: [0, 0, 5, -1] });
-    assert.deepEqual(o.options, [{ fr: "Automatisation IA", en: "AI automation" }]);
+    assert.deepEqual(o.options, [{ fr: "Automatisation IA", en: "AI automation", priceCents: 0 }]);
+    assert.equal(o.priceCents, null, "sur devis : le prix reste à chiffrer");
     assert.match(t.mailer.to("jeremy@alpentic.test")[0]!.text, /Options : Automatisation IA/);
     const sans = await orders.placeOrder(t.deps, t.client, "site-vitrine", { ...request, options: [0] });
     assert.deepEqual(sans.options, [], "une offre sans option n'en garde aucune");
+  });
+
+  it("ajoute le prix des options payantes cochées au prix du site, et l'acompte suit", async () => {
+    const t = await setup();
+    await t.deps.repos.offers.create({ ...vitrine, slug: "vitrine-crm", optionsFr: ["Formulaire relié à votre CRM"], optionsEn: ["Form linked to your CRM"], optionsPriceCents: [19000] });
+    const avec = await orders.placeOrder(t.deps, t.client, "vitrine-crm", { ...request, options: [0] });
+    assert.equal(avec.priceCents, 99000 + 19000);
+    assert.deepEqual(avec.options, [{ fr: "Formulaire relié à votre CRM", en: "Form linked to your CRM", priceCents: 19000 }]);
+    await orders.startPayment(t.deps, t.client, avec.id);
+    assert.equal(t.gateway.checkouts.at(-1)!.amountCents, 35400, "acompte de 30 % sur 1 180 €");
+    const sans = await orders.placeOrder(t.deps, t.client, "vitrine-crm", request);
+    assert.equal(sans.priceCents, 99000, "option non cochée : prix du site seul");
   });
 });
 
