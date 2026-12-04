@@ -254,6 +254,13 @@ describe("envoi après validation", () => {
     assert.match(d!.error ?? "", /SMTP/);
   });
 
+  it("retire la signature ajoutée par l'IA pour ne pas signer deux fois", async () => {
+    const { stripSignature } = await import("../src/text.ts");
+    assert.equal(stripSignature("Bonjour,\n\nUne idée.\n\nJérémy – Alpentic"), "Bonjour,\n\nUne idée.");
+    assert.equal(stripSignature("Bonjour,\n\nCordialement,\n\nJeremy\nAlpentic"), "Bonjour,\n\nCordialement,");
+    assert.equal(stripSignature("Bonjour,\n\nJérémy a vu votre site et vous propose une idée concrète pour vos réservations en ligne cet hiver."), "Bonjour,\n\nJérémy a vu votre site et vous propose une idée concrète pour vos réservations en ligne cet hiver.");
+  });
+
   it("compose le message dans l'ordre : corps, signature, désinscription", () => {
     assert.equal(composeBody(" Bonjour ", "Jérémy"), `Bonjour\n\nJérémy\n\n${OPTOUT_LINE}`);
   });

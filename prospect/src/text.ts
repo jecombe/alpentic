@@ -25,3 +25,15 @@ export function statsLine(stats: Record<string, unknown>, opts: { skipZero?: boo
     .map(([v, one, many]) => `${v} ${(v as number) > 1 ? many : one}`);
   return parts.join(", ") || "rien de nouveau";
 }
+
+// Retire une signature que l'IA aurait ajoutée en fin d'e-mail (« Jérémy – Alpentic »…) :
+// la vraie signature est ajoutée à l'envoi, sinon elle apparaîtrait deux fois.
+export function stripSignature(body: string) {
+  const paras = body.trim().split(/\n\s*\n/);
+  while (paras.length > 1) {
+    const last = paras[paras.length - 1]!.trim();
+    if (last.length <= 80 && last.split("\n").length <= 3 && /^j[ée]r[ée]my\b/i.test(last)) paras.pop();
+    else break;
+  }
+  return paras.join("\n\n");
+}

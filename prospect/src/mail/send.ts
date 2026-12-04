@@ -2,11 +2,12 @@ import nodemailer from "nodemailer";
 import type { App, Mailer } from "../app.ts";
 import type { Config } from "../config.ts";
 import { smtpReady } from "../config.ts";
+import { stripSignature } from "../text.ts";
 
 export const OPTOUT_LINE = "Si vous ne souhaitez plus recevoir de message de ma part, répondez simplement « stop ».";
 
 export function composeBody(body: string, signature: string) {
-  return `${body.trim()}\n\n${signature.trim()}\n\n${OPTOUT_LINE}`;
+  return `${stripSignature(body)}\n\n${signature.trim()}\n\n${OPTOUT_LINE}`;
 }
 
 export function smtpMailer(config: Config): Mailer {

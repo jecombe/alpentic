@@ -46,3 +46,22 @@ export function opportunityCard(o: { title: string; buyer: string | null; url: s
     .filter(Boolean)
     .join("\n");
 }
+
+// Les meilleurs prospects (/top) : une ligne de titre, puis l'offre, le contact et l'argument
+export function topList(leads: LeadRow[], opts: { dashboardUrl?: string } = {}) {
+  if (!leads.length) return "Aucun prospect intéressant pour l'instant. Lance /etudier pour en étudier.";
+  const blocks = leads.map((l, i) => {
+    const name = opts.dashboardUrl ? `<a href="${opts.dashboardUrl}/prospects/${l.id}">${esc(l.name)}</a>` : esc(l.name);
+    const contact = [l.email ? `✉️ ${esc(l.email)}` : "", l.phone ? `📞 ${esc(l.phone)}` : ""].filter(Boolean).join(" · ") || "pas de contact trouvé";
+    const status = l.status === "draft_ready" ? " · brouillon prêt" : "";
+    const angle = l.angle ? `\n<i>${esc(l.angle.length > 160 ? `${l.angle.slice(0, 157)}…` : l.angle)}</i>` : "";
+    return `${i + 1}. <b>${name}</b> · ${l.score ?? "?"}/100${status}\n${esc(nafLabel(l.naf))}, ${esc(l.commune ?? "")}\n${l.offer ? `${esc(l.offer)}\n` : ""}${contact}${angle}`;
+  });
+  // Telegram coupe à 4096 caractères : on s'arrête avant
+  let text = `<b>Meilleurs prospects</b>\n`;
+  for (const b of blocks) {
+    if (text.length + b.length + 2 > LIMIT) break;
+    text += `\n${b}\n`;
+  }
+  return text;
+}

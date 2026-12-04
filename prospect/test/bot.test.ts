@@ -152,6 +152,19 @@ describe("bot Telegram", () => {
     assert.match(h.sent().at(-1)!, /prospects/);
   });
 
+  it("/top liste les meilleurs prospects, du meilleur au moins bon", async () => {
+    const h = harness();
+    await insertLead(db, { name: "Top Moyen", status: "qualified", score: 61, phone: "04 79 00 00 01" });
+    await insertLead(db, { name: "Top <Premier>", status: "draft_ready", score: 97, email: "top@x.example", offer: "Site vitrine (1 290 €)", angle: "Pas de réservation." });
+    await insertLead(db, { name: "Top Écarté", status: "discarded", score: 99 });
+    await h.text("/top 50");
+    const msg = h.sent().at(-1)!;
+    assert.ok(msg.indexOf("Top &lt;Premier&gt;") < msg.indexOf("Top Moyen"), "trié par score, HTML échappé");
+    assert.ok(!msg.includes("Top Écarté"), "pas les prospects écartés");
+    assert.match(msg, /brouillon prêt/);
+    assert.match(msg, /📞 04 79 00 00 01/);
+  });
+
   describe("dans un groupe", () => {
     const GROUP = -100123;
     const FRIEND = 5555;

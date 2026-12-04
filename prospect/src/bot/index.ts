@@ -6,7 +6,7 @@ import { sendApprovedDraft } from "../mail/send.ts";
 import { chatSchema, chatSystem, rewriteSchema, rewriteSystem } from "../ai/prompts.ts";
 import { nafLabel } from "../naf.ts";
 import { statsLine } from "../text.ts";
-import { draftCard, draftStatusLine, esc, opportunityCard } from "./format.ts";
+import { draftCard, draftStatusLine, esc, opportunityCard, topList } from "./format.ts";
 import { makeAccess, type Right } from "./access.ts";
 
 // Le bot ne parle que dans une conversation (TELEGRAM_CHAT_ID : ta conversation privée ou ton
@@ -23,6 +23,7 @@ Chaque nuit, je cherche de nouveaux prospects en Tarentaise, j'étudie leur pré
 
 /resume : le point du jour et les brouillons à valider
 /stats : les chiffres
+/top : les meilleurs prospects en base (/top 20 pour en voir plus)
 /chercher : lancer une recherche de prospects maintenant
 /etudier : étudier les prospects en attente
 /pause, /reprendre : suspendre ou relancer les tâches automatiques
@@ -131,6 +132,12 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
       ].join("\n"),
       { parse_mode: "HTML", link_preview_options: { is_disabled: true } },
     );
+  });
+
+  bot.command("top", need("stats"), async (ctx) => {
+    const n = Math.min(Math.max(Number.parseInt(ctx.match, 10) || 10, 1), 25);
+    const leads = await app.repo.leads.top(n);
+    await ctx.reply(topList(leads, { dashboardUrl: dashboard }), { parse_mode: "HTML", link_preview_options: { is_disabled: true } });
   });
 
   bot.command("resume", need("run"), (ctx) => background(ctx, "digest", "Résumé"));

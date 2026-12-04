@@ -3,6 +3,7 @@ import { nafLabel } from "../naf.ts";
 import { researchPrompt, researchSchema, researchSystem, type Research } from "../ai/prompts.ts";
 import { hasEnglishVersion, NO_ENGLISH_CLAIM } from "../sources/languages.ts";
 import { isLimitError } from "./limit.ts";
+import { stripSignature } from "../text.ts";
 
 // Étude des prospects : recherche web par Claude, audit, score, brouillon d'e-mail.
 // Volontairement limité à quelques prospects par nuit pour ménager l'abonnement.
@@ -73,7 +74,7 @@ export async function applyResearch(app: App, lead: LeadRow, r: Research, facts:
       audit: { found: r.found, observations, discard_reason: r.discard_reason },
       pagespeed: speed,
     },
-    withDraft ? { subject: r.subject, body: r.body } : null,
+    withDraft ? { subject: r.subject, body: stripSignature(r.body) } : null,
   );
 
   if (discard) {
