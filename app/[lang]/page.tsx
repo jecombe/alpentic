@@ -15,20 +15,21 @@ import { caseHours } from "@/lib/night";
 import { isLocale, lp } from "@/lib/i18n";
 
 const fr = {
-  hero: ["Votre site,", "on s'en occupe.", "Vos tâches,", "on les automatise."],
-  intro: "Un site à créer ou à refaire ? Il est en ligne en 7 jours. Des tâches qui vous prennent des heures chaque semaine ? On les automatise. Basé en Savoie, disponible à distance, où que vous soyez.",
-  ctaOrder: "Mon site en 7 jours",
-  ctaDiag: "Ce qu'on peut automatiser",
+  hero: ["Vos tâches,", "on les automatise.", "Votre site,", "on s'en occupe."],
+  intro: "Des tâches qui vous prennent des heures chaque semaine ? On les automatise. Un site à créer ou à refaire ? Il est en ligne en 7 jours. Basé en Savoie, disponible à distance, où que vous soyez.",
+  ctaCall: "Réserver un premier appel",
+  ctaSite: "Mon site en 7 jours",
   logLabel: "Ce qui tourne tout seul cette nuit",
   // Les trois formes que prend la nuée de points, dans l'ordre du scroll
   chapters: [
     {
-      kicker: "Votre site",
-      title: ["Votre site en ligne", "en 7 jours."],
-      text: "Vous choisissez une offre et réglez un acompte en ligne. Vous suivez la fabrication depuis votre espace, testez le site sur son adresse d'aperçu, et ne payez le solde que quand il vous plaît. Hébergement et mises à jour compris.",
-      facts: [["dès 490 €", "page de lancement"], ["7 jours", "jusqu'à la mise en ligne"]],
-      href: "/commander#web",
-      cta: "Commander mon site",
+      id: "automatisations",
+      kicker: "Les automatisations",
+      title: ["Les tâches répétitives,", "c'est fini."],
+      text: "Devis, relances, factures, réservations, avis clients : chaque demande traverse vos logiciels sans ressaisie, et les messages se rédigent tout seuls. On relie les outils que vous avez déjà.",
+      facts: [["dès 490 €", "par workflow"], ["0", "copier-coller"]],
+      href: "/commander#ia",
+      cta: "Réserver un premier appel",
     },
     {
       kicker: "Les réponses aux clients",
@@ -39,12 +40,14 @@ const fr = {
       cta: "Réserver un premier appel",
     },
     {
-      kicker: "Les automatisations",
-      title: ["Les tâches répétitives,", "c'est fini."],
-      text: "Devis, relances, factures, réservations, avis clients : chaque demande traverse vos logiciels sans ressaisie, et les messages se rédigent tout seuls. On relie les outils que vous avez déjà.",
-      facts: [["dès 490 €", "par workflow"], ["0", "copier-coller"]],
-      href: "/commander#ia",
-      cta: "Réserver un premier appel",
+      id: "site",
+      launch: true,
+      kicker: "Votre site",
+      title: ["Votre site en ligne", "en 7 jours."],
+      text: "Vous choisissez une offre et réglez un acompte en ligne. Vous suivez la fabrication depuis votre espace, testez le site sur son adresse d'aperçu, et ne payez le solde que quand il vous plaît. Hébergement et mises à jour compris.",
+      facts: [["dès 490 €", "page de lancement"], ["7 jours", "jusqu'à la mise en ligne"]],
+      href: "/commander#web",
+      cta: "Commander mon site",
     },
   ],
   night: {
@@ -74,19 +77,20 @@ const fr = {
 };
 
 const en: typeof fr = {
-  hero: ["Your website,", "we've got it.", "Your busywork,", "we automate it."],
-  intro: "A website to build or rebuild? It's live in 7 days. Tasks that eat hours every week? We automate them. Based in Savoie, available remotely wherever you are.",
-  ctaOrder: "My website in 7 days",
-  ctaDiag: "What we can automate",
+  hero: ["Your busywork,", "we automate it.", "Your website,", "we've got it."],
+  intro: "Tasks that eat hours every week? We automate them. A website to build or rebuild? It's live in 7 days. Based in Savoie, available remotely wherever you are.",
+  ctaCall: "Book a first call",
+  ctaSite: "My website in 7 days",
   logLabel: "What runs on its own tonight",
   chapters: [
     {
-      kicker: "Your website",
-      title: ["Your website live", "in 7 days."],
-      text: "Choose an offer and pay a deposit online. Follow the build from your account, test the website on its preview address, and only pay the balance once you love it. Hosting and updates included.",
-      facts: [["from €490", "launch page"], ["7 days", "to go live"]],
-      href: "/commander#web",
-      cta: "Order my website",
+      id: "automatisations",
+      kicker: "Automations",
+      title: ["Repetitive tasks,", "gone."],
+      text: "Quotes, follow-ups, invoices, bookings, reviews: every request flows through your software with no retyping, and the messages write themselves. We connect the tools you already use.",
+      facts: [["from €490", "per workflow"], ["0", "copy-paste"]],
+      href: "/commander#ia",
+      cta: "Book a first call",
     },
     {
       kicker: "Answering your guests",
@@ -97,12 +101,14 @@ const en: typeof fr = {
       cta: "Book a first call",
     },
     {
-      kicker: "Automations",
-      title: ["Repetitive tasks,", "gone."],
-      text: "Quotes, follow-ups, invoices, bookings, reviews: every request flows through your software with no retyping, and the messages write themselves. We connect the tools you already use.",
-      facts: [["from €490", "per workflow"], ["0", "copy-paste"]],
-      href: "/commander#ia",
-      cta: "Book a first call",
+      id: "site",
+      launch: true,
+      kicker: "Your website",
+      title: ["Your website live", "in 7 days."],
+      text: "Choose an offer and pay a deposit online. Follow the build from your account, test the website on its preview address, and only pay the balance once you love it. Hosting and updates included.",
+      facts: [["from €490", "launch page"], ["7 days", "to go live"]],
+      href: "/commander#web",
+      cta: "Order my website",
     },
   ],
   night: {
@@ -154,8 +160,8 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             <div className="mt-10 grid grid-cols-12 items-end gap-x-[var(--gutter)] gap-y-8">
               <p className="hero-rise col-span-12 max-w-md text-lg leading-snug text-chalk/85 md:col-span-5">{t.intro}</p>
               <div className="hero-rise col-span-12 flex flex-wrap gap-3 [animation-delay:1.9s] md:col-span-7 md:justify-end">
-                <Link href={lp(lang, "/commander")} className="btn-amber">{t.ctaOrder}</Link>
-                <a href="#diagnostic" className="btn-ghost">{t.ctaDiag}</a>
+                <Link href={lp(lang, "/commander/rendez-vous")} className="btn-amber">{t.ctaCall}</Link>
+                <Link href={`${lp(lang, "/commander")}#web`} className="btn-ghost">{t.ctaSite}</Link>
               </div>
             </div>
           </header>
@@ -167,11 +173,11 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             </div>
           </section>
 
-          {/* Chapitres : le site, les réponses aux clients, les automatisations */}
+          {/* Chapitres : les automatisations (le cœur du métier), les réponses aux clients, le site */}
           {t.chapters.map((c, i) => (
             <section
               key={c.kicker}
-              id={i === 0 ? "site" : undefined}
+              id={c.id}
               data-chapter={i + 1}
               className="flex min-h-[165lvh] flex-col justify-end px-[var(--gutter)] pb-[10svh] md:min-h-lvh md:justify-center md:pb-0"
             >
@@ -196,7 +202,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
                   <ArrowLink href={lp(lang, c.href)}>{c.cta}</ArrowLink>
                 </p>
                 {/* Offre de lancement, en direct : absente une fois terminée */}
-                {i === 0 && (
+                {"launch" in c && c.launch && (
                   <div className="mt-8">
                     <Suspense fallback={null}>
                       <LaunchBanner locale={lang} tone="dark" />

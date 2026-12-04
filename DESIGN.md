@@ -6,7 +6,7 @@ Page de démonstration : `/design-system` (non indexée).
 
 Un studio basé en Savoie, disponible à distance, qui crée des sites web en 7 jours et
 automatise les tâches répétitives des entreprises, en France comme à l'étranger.
-Accroche : « Votre site, on s'en occupe. Vos tâches, on les automatise. »
+Accroche : « Vos tâches, on les automatise. Votre site, on s'en occupe. » (l'automatisation d'abord : c'est le cœur du métier)
 Vocabulaire : on parle d'automatisations plutôt que d'IA, jamais de saison ni de station ;
 Bourg-Saint-Maurice n'apparaît que dans le pied de page.
 Fil rouge visuel : **la nuit**. Les automatisations sont les phares ambre qui travaillent

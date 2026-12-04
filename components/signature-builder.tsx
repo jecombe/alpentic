@@ -28,7 +28,7 @@ function signatureHtml(f: Fields, base: string) {
 </tr>${
     f.banner
       ? `
-<tr><td colspan="2" style="padding-top:14px"><a href="${SITE}" style="text-decoration:none"><img src="${base}/brand/email-banner.png" width="480" height="120" alt="Alpentic · Votre site, on s'en occupe. Vos tâches, on les automatise." style="display:block;border:0;max-width:100%;height:auto"></a></td></tr>`
+<tr><td colspan="2" style="padding-top:14px"><a href="${SITE}" style="text-decoration:none"><img src="${base}/brand/email-banner.png" width="480" height="120" alt="Alpentic · Vos tâches, on les automatise. Votre site, on s'en occupe." style="display:block;border:0;max-width:100%;height:auto"></a></td></tr>`
       : ""
   }
 </table>`;

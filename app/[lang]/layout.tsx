@@ -29,7 +29,7 @@ const meta = {
     title: "Alpentic — Automatisation IA et création de sites web, en Savoie et à distance",
     description:
       "Votre site en ligne en 7 jours, et vos tâches répétitives automatisées. Studio basé en Savoie, disponible à distance pour les entreprises en France et à l'étranger.",
-    ogTitle: "Alpentic — Votre site, on s'en occupe. Vos tâches, on les automatise.",
+    ogTitle: "Alpentic — Vos tâches, on les automatise. Votre site, on s'en occupe.",
     ogDescription: "Sites web et automatisations. Basé en Savoie, disponible à distance.",
     ogLocale: "fr_FR",
   },
@@ -37,7 +37,7 @@ const meta = {
     title: "Alpentic — AI automation and website design, Savoie, France and remote",
     description:
       "Your website live in 7 days, and your repetitive tasks automated. Studio based in Savoie, France, working remotely with businesses anywhere.",
-    ogTitle: "Alpentic — Your website, we've got it. Your busywork, we automate it.",
+    ogTitle: "Alpentic — Your busywork, we automate it. Your website, we've got it.",
     ogDescription: "Websites and automation. Based in Savoie, France, available remotely.",
     ogLocale: "en_GB",
   },

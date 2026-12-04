@@ -174,7 +174,7 @@ export default function Effects() {
     <div
       ref={cursorRef}
       aria-hidden
-      className="pointer-events-none fixed left-0 top-0 z-[70] -ml-1.5 -mt-1.5 flex h-3 w-3 items-center justify-center rounded-full bg-chalk opacity-0 mix-blend-difference"
+      className="pointer-events-none fixed left-0 top-0 z-[100] -ml-1.5 -mt-1.5 flex h-3 w-3 items-center justify-center rounded-full bg-chalk opacity-0 mix-blend-difference"
     >
       <span ref={labelRef} className="font-mono text-[1.6px] uppercase tracking-wider text-ink" />
     </div>

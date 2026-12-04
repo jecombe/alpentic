@@ -6,9 +6,9 @@ import * as THREE from "three";
 /*
   Une seule nuée de points qui change de forme au fil du scroll :
     0. un massif savoyard, la nuit, parcouru par des agents (phares ambre de dameuses)
-    1. la fenêtre d'un site web
-    2. un réseau d'agents IA
-    3. un flux d'automatisation qui passe par un agent
+    1. un flux d'automatisation qui passe par un agent (le cœur du métier, en premier)
+    2. un réseau d'agents IA (les réponses aux clients)
+    3. la fenêtre d'un site web
   Les chapitres de la page portent data-chapter="1|2|3" : la forme suit leur position.
 */
 
@@ -203,9 +203,9 @@ const vertex = /* glsl */ `
     float t1 = stagger(uMorph, aRand.y);
     float t2 = stagger(uMorph - 1.0, aRand.y);
     float t3 = stagger(uMorph - 2.0, aRand.y);
-    vec3 p = mix(A, B, t1);
+    vec3 p = mix(A, Dp, t1);
     p = mix(p, C, t2);
-    p = mix(p, Dp, t3);
+    p = mix(p, B, t3);
 
     // Tourbillon pendant les transitions
     float tr = sin(3.14159 * t1) + sin(3.14159 * t2) + sin(3.14159 * t3);
@@ -234,16 +234,16 @@ const vertex = /* glsl */ `
     vec3 cD = mix(uSnow * 0.85, uAmber, hub);
     float aD = smoothstep(1.8, 1.35, abs(fx));
 
-    vec3 col = mix(cA, cB, t1);
+    vec3 col = mix(cA, cD, t1);
     col = mix(col, cC, t2);
-    col = mix(col, cD, t3);
-    float alpha = mix(aA, 0.9, t1);
+    col = mix(col, cB, t3);
+    float alpha = mix(aA, aD, t1);
     alpha = mix(alpha, 0.85, t2);
-    alpha = mix(alpha, aD, t3);
+    alpha = mix(alpha, 0.9, t3);
 
     vColor = col + push * 0.4;
     vAlpha = alpha;
-    float accent = max(aMeta.y * t1 * (1.0 - t2), aMeta.z * t2 * (1.0 - t3));
+    float accent = max(aMeta.z * t2 * (1.0 - t3), aMeta.y * t3);
     gl_PointSize = uSize * uPixel * (0.55 + aRand.z * 0.9) * (1.0 + accent * 0.6 + push) / -mv.z;
   }
 `;

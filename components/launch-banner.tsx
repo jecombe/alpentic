@@ -62,6 +62,14 @@ export async function LaunchBanner({ locale, tone = "light", compact = false }: 
         <p className="mt-3 max-w-2xl text-[0.9rem] text-chalk/75">{t.note}</p>
       ) : (
         <>
+          {autoPct > 0 && (
+            <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[0.95rem]">
+              <span className="text-signal">{t.auto(autoPct)}</span>
+              <Link href={`${lp(locale, "/commander/rendez-vous")}`} className="link-u text-chalk/85">
+                {t.book}
+              </Link>
+            </p>
+          )}
           <ul className="mt-5 grid gap-x-6 gap-y-3 sm:grid-cols-3">
             {offers.map((o) => (
               <li key={o.id}>
@@ -78,14 +86,6 @@ export async function LaunchBanner({ locale, tone = "light", compact = false }: 
               </li>
             ))}
           </ul>
-          {autoPct > 0 && (
-            <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[0.95rem]">
-              <span className="text-signal">{t.auto(autoPct)}</span>
-              <Link href={`${lp(locale, "/commander/rendez-vous")}`} className="link-u text-chalk/85">
-                {t.book}
-              </Link>
-            </p>
-          )}
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-chalk/15 pt-4">
             <Link href={lp(locale, "/commander")} className="btn-amber">
               {t.cta}

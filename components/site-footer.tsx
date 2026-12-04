@@ -7,11 +7,11 @@ import { lp, type Locale } from "@/lib/i18n";
 
 const T = {
   fr: {
-    title: ["Un site à refaire,", "une tâche à automatiser ?", "Écrivez-moi."],
+    title: ["Une tâche à automatiser,", "un site à refaire ?", "Écrivez-moi."],
     button: ["Écrire", "un message"],
     subject: "Nouveau%20projet",
     columns: [
-      { q: "Un site, une tâche à automatiser ?", label: "Écrivez-moi", mail: "Nouveau%20projet", value: EMAIL },
+      { q: "Une tâche à automatiser, un site ?", label: "Écrivez-moi", mail: "Nouveau%20projet", value: EMAIL },
       { q: "Pas sûr de ce qu'il vous faut ?", label: "Faites le diagnostic gratuit", page: "/diagnostic", value: "Appel découverte offert" },
       { q: "Passer à l'atelier ?", label: "Sur rendez-vous", mail: "Rendez-vous", value: "Bourg-Saint-Maurice" },
     ],
@@ -20,11 +20,11 @@ const T = {
     time: "Heure locale",
   },
   en: {
-    title: ["A website to rebuild,", "a task to automate?", "Get in touch."],
+    title: ["A task to automate,", "a website to rebuild?", "Get in touch."],
     button: ["Send", "a message"],
     subject: "New%20project",
     columns: [
-      { q: "A website, a task to automate?", label: "Email me", mail: "New%20project", value: EMAIL },
+      { q: "A task to automate, a website?", label: "Email me", mail: "New%20project", value: EMAIL },
       { q: "Not sure what you need?", label: "Take the free diagnostic", page: "/diagnostic", value: "Free discovery call" },
       { q: "Drop by the studio?", label: "By appointment", mail: "Meeting", value: "Bourg-Saint-Maurice" },
     ],
