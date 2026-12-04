@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Archivo, Geist_Mono } from "next/font/google";
 import SiteNav from "@/components/site-nav";
 import { alternates, isLocale, locales } from "@/lib/i18n";
+import { jsonLd, organizationJsonLd } from "@/lib/seo";
 import "../globals.css";
 
 // Une seule famille variable : la largeur (wdth) sert de voix aux titres
@@ -24,7 +25,7 @@ export function generateStaticParams() {
 
 const meta = {
   fr: {
-    title: "Alpentic — Sites web express et automatisations",
+    title: "Alpentic — Automatisation IA et sites web express, en Savoie et à distance",
     description:
       "Votre site en ligne en 7 jours, et vos tâches répétitives automatisées. Studio basé en Savoie, disponible à distance pour les entreprises en France et à l'étranger.",
     ogTitle: "Alpentic — Votre site, on s'en occupe. Vos tâches, on les automatise.",
@@ -32,7 +33,7 @@ const meta = {
     ogLocale: "fr_FR",
   },
   en: {
-    title: "Alpentic — Express websites & automation",
+    title: "Alpentic — AI automation and express websites, Savoie, France and remote",
     description:
       "Your website live in 7 days, and your repetitive tasks automated. Studio based in Savoie, France, working remotely with businesses anywhere.",
     ogTitle: "Alpentic — Your website, we've got it. Your busywork, we automate it.",
@@ -66,6 +67,8 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   return (
     <html lang={lang} style={{ colorScheme: "light" }} className={`${archivo.variable} ${geistMono.variable} antialiased`}>
       <body className="font-sans">
+        {/* Fiche entreprise pour les moteurs de recherche (adresse, zone servie, activités) */}
+        <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(organizationJsonLd(lang))} />
         <SiteNav locale={lang} />
         {children}
         <div className="grain" aria-hidden />

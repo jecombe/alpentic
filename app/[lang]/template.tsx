@@ -11,6 +11,7 @@ const namesEn: Record<string, string> = {
   "/commander": "Express website",
   "/compte": "Account",
   "/cgv": "Terms",
+  "/automatisation-ia-savoie": "Savoie",
 };
 
 const names: Record<string, string> = {
@@ -24,6 +25,7 @@ const names: Record<string, string> = {
   "/compte": "Espace client",
   "/admin": "Admin",
   "/cgv": "CGV",
+  "/automatisation-ia-savoie": "Savoie",
 };
 
 // Rejoué à chaque changement de page : un rideau encre se lève avec le nom de la page
