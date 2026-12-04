@@ -286,11 +286,14 @@ export function createServer(app: App) {
 
   // ── Opportunités ────────────────────────────────────────────────────────────
   web.get("/opportunites", async (c) => {
-    const rows = await app.repo.opportunities.latest(100);
+    const all = c.req.query("tous") === "1";
+    const rows = await app.repo.opportunities.latest(100, { withDismissed: all });
+    const hidden = all ? 0 : await app.repo.opportunities.countDismissed();
     const label: Record<string, string> = { new: "Nouveau", notified: "Signalé", interested: "Intéressant", dismissed: "Écarté" };
     const body = html`
       <h1>Opportunités</h1>
-      <p class="sub">Appels d'offres publics en Savoie et missions repérées dans les alertes des plateformes freelance.</p>
+      <p class="sub">Appels d'offres publics en Savoie et missions repérées dans les alertes des plateformes freelance.
+        ${hidden ? html`${hidden} annonce${hidden > 1 ? "s" : ""} hors sujet masquée${hidden > 1 ? "s" : ""}, <a href="/opportunites?tous=1">tout afficher</a>.` : all ? html`<a href="/opportunites">Masquer les annonces hors sujet</a>.` : ""}</p>
       <section class="card">
         ${rows.length
           ? html`<div class="table-wrap"><table>

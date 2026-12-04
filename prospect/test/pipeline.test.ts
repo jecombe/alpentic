@@ -101,6 +101,10 @@ describe("appels d'offres", () => {
     const w = buildWhere("73", "2026-11-01");
     assert.match(w, /code_departement="73"/);
     assert.match(w, /search\(objet,"site internet"\)/);
+    assert.match(w, /descripteur_libelle="Site internet"/);
+    assert.match(w, /NOT type_marche="TRAVAUX"/);
+    // Mots trop larges : « automate », « comptage automatisé », « application de peinture »…
+    assert.doesNotMatch(w, /"automatisation"|"application"|"numérique"/);
   });
 
   it("ne signale que les avis pertinents, une seule fois", async () => {
@@ -120,6 +124,11 @@ describe("appels d'offres", () => {
     const r2 = await collectTenders(app, fake);
     assert.equal(r2.fresh, 0);
     assert.equal(rec.aiCalls.length, 1, "pas de second appel à l'IA pour des avis déjà vus");
+    // L'avis hors sujet est écarté et n'apparaît plus dans la liste par défaut
+    const shown = await app.repo.opportunities.latest(100);
+    assert.ok(shown.some((o) => o.external_id === "26-1"));
+    assert.ok(!shown.some((o) => o.external_id === "26-2"));
+    assert.ok((await app.repo.opportunities.latest(100, { withDismissed: true })).some((o) => o.external_id === "26-2"));
   });
 
   it("reprend la nuit suivante les avis que l'IA n'a pas pu noter", async () => {

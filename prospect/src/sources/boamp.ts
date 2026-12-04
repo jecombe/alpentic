@@ -1,7 +1,11 @@
 // Marchés publics (BOAMP, API publique) : avis parus en Savoie qui touchent au numérique.
 
 const API = "https://www.boamp.fr/api/explore/v2.1/catalog/datasets/boamp/records";
-const KEYWORDS = ["site internet", "site web", "numérique", "application", "intelligence artificielle", "chatbot", "logiciel", "automatisation"];
+// On s'appuie sur la classification de BOAMP plutôt que sur des mots du titre : la recherche plein
+// texte rapproche « automatisation » d'« automate » ou « comptage automatisé », et « application »
+// ou « numérique » ramènent des travaux et des fournitures sans rapport.
+const DESCRIPTEURS = ["Site internet", "Informatique (prestations de services)", "Logiciel", "Progiciel", "Informatique (assistance)"];
+const KEYWORDS = ["site internet", "site web", "intelligence artificielle", "chatbot"];
 
 export type Tender = {
   externalId: string;
@@ -24,8 +28,10 @@ type ApiRecord = {
 };
 
 export function buildWhere(department: string, since: string) {
+  const kinds = DESCRIPTEURS.map((d) => `descripteur_libelle="${d}"`).join(" OR ");
   const words = KEYWORDS.map((k) => `search(objet,"${k}")`).join(" OR ");
-  return `code_departement="${department}" AND dateparution>="${since}" AND (${words})`;
+  // Les marchés de travaux (génie civil, installation) ne sont jamais pour Alpentic
+  return `code_departement="${department}" AND dateparution>="${since}" AND NOT type_marche="TRAVAUX" AND (${kinds} OR ${words})`;
 }
 
 export async function fetchTenders(

@@ -53,6 +53,8 @@ describe("tableau de bord", () => {
     await app.repo.events.log("lead.researched", "Étude de test", { leadId: id });
     await app.repo.runs.succeed(await app.repo.runs.start("enrich"), { studied: 4, drafts: 1 });
     await app.repo.opportunities.insert({ source: "boamp", external_id: "x1", title: "Refonte du site", relevance: 80 });
+    const off = await app.repo.opportunities.insert({ source: "boamp", external_id: "x2", title: "Essoreuse de blanchisserie", relevance: 5 });
+    await app.repo.opportunities.setStatus(off!, "dismissed");
 
     for (const [path, expected] of [
       ["/", "brouillons à valider"],
@@ -61,6 +63,8 @@ describe("tableau de bord", () => {
       [`/prospects/${id}`, "Objet test"],
       ["/journal", "Étude de test"],
       ["/opportunites", "Refonte du site"],
+      ["/opportunites", "1 annonce hors sujet masquée"],
+      ["/opportunites?tous=1", "Essoreuse de blanchisserie"],
     ] as const) {
       const res = await web.request(path, { headers: { cookie } });
       assert.equal(res.status, 200, path);

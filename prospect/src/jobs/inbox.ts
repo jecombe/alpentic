@@ -4,6 +4,7 @@ import type { App } from "../app.ts";
 import { imapReady } from "../config.ts";
 import { alertsSchema, alertsSystem, replySchema, replySystem } from "../ai/prompts.ts";
 import { esc } from "../bot/format.ts";
+import { DISMISS_BELOW, NOTIFY_FROM } from "./collect.ts";
 
 // Lecture de la boîte : réponses des prospects (INBOX) et alertes des plateformes freelance
 // (un dossier où tu ranges les e-mails de Codeur.com, Malt, etc. avec une règle de tri).
@@ -55,10 +56,12 @@ export async function handleAlert(app: App, mail: IncomingMail) {
     });
     if (id === null) continue;
     await app.repo.events.log("opportunity.new", `Mission repérée : ${item.title}`, { opportunityId: id, data: { relevance: item.relevance } });
-    if (item.relevance >= 60) {
+    if (item.relevance >= NOTIFY_FROM) {
       await app.notify.opportunity(id);
       await app.repo.opportunities.setStatus(id, "notified");
       notified++;
+    } else if (item.relevance < DISMISS_BELOW) {
+      await app.repo.opportunities.setStatus(id, "dismissed");
     }
   }
   return notified;

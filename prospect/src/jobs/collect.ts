@@ -54,6 +54,10 @@ export async function collectLeads(app: App, fetchImpl?: typeof fetch) {
   return { found, added, failures: failures.length };
 }
 
+// Au-dessus : signalé sur Telegram. En dessous : hors sujet, écarté et masqué du tableau de bord.
+export const NOTIFY_FROM = 60;
+export const DISMISS_BELOW = 30;
+
 export async function collectTenders(app: App, fetchImpl?: typeof fetch) {
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
   const tenders = await fetchTenders({ since, fetchImpl });
@@ -82,10 +86,12 @@ export async function collectTenders(app: App, fetchImpl?: typeof fetch) {
       opportunityId: row.id,
       data: { relevance: item.relevance },
     });
-    if (item.relevance >= 60) {
+    if (item.relevance >= NOTIFY_FROM) {
       await app.notify.opportunity(row.id);
       await app.repo.opportunities.setStatus(row.id, "notified");
       notified++;
+    } else if (item.relevance < DISMISS_BELOW) {
+      await app.repo.opportunities.setStatus(row.id, "dismissed");
     }
   }
   return { tenders: tenders.length, fresh, notified };

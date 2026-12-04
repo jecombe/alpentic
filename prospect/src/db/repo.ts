@@ -372,8 +372,18 @@ function opportunitiesRepo(db: Executor) {
       const [o] = await db.select().from(opportunities).where(eq(opportunities.id, id));
       return o ?? null;
     },
-    async latest(limit: number): Promise<OpportunityRow[]> {
-      return db.select().from(opportunities).orderBy(desc(opportunities.created_at)).limit(limit);
+    // Par défaut sans les avis écartés (hors sujet), les plus pertinents d'abord
+    async latest(limit: number, opts: { withDismissed?: boolean } = {}): Promise<OpportunityRow[]> {
+      return db
+        .select()
+        .from(opportunities)
+        .where(opts.withDismissed ? undefined : ne(opportunities.status, "dismissed"))
+        .orderBy(desc(opportunities.created_at))
+        .limit(limit);
+    },
+    async countDismissed(): Promise<number> {
+      const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(opportunities).where(eq(opportunities.status, "dismissed"));
+      return r?.n ?? 0;
     },
   };
 }
