@@ -25,6 +25,8 @@ export type Order = {
   domainMode: DomainMode;
   domain: string | null;
   options: OrderOption[];
+  // Commande passée au prix de lancement (elle occupe une des places de l'offre)
+  launch: boolean;
   // Hors taxes. Null tant qu'un devis n'est pas chiffré.
   priceCents: number | null;
   depositPct: number;

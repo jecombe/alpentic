@@ -12,7 +12,7 @@ import { testDeps } from "../../shop/testing/memory.ts";
 const code = (c: string) => (e: unknown) => (e as { code?: string }).code === c;
 
 const vitrine: OfferInput = {
-  slug: "site-vitrine", nameFr: "Site vitrine", nameEn: "Business website", pitchFr: "", pitchEn: "", includesFr: [], includesEn: [], optionsFr: [], optionsEn: [],
+  slug: "site-vitrine", nameFr: "Site vitrine", nameEn: "Business website", pitchFr: "", pitchEn: "", includesFr: [], includesEn: [], optionsFr: [], optionsEn: [], launchPriceCents: null, launchPerkFr: "", launchPerkEn: "",
   priceCents: 99000, quoteOnly: false, depositPct: null, hostingMonthlyCents: 2900, active: true, position: 1,
 };
 const surMesure: OfferInput = { ...vitrine, slug: "sur-mesure", nameFr: "Sur mesure", nameEn: "Custom", priceCents: 250000, quoteOnly: true, position: 2, optionsFr: ["Automatisation IA"], optionsEn: ["AI automation"] };
@@ -139,7 +139,7 @@ describe("commande d'un site à prix fixe", () => {
     await assert.rejects(orders.placeOrder(t.deps, t.client, "ancienne", request), code("offer_unavailable"));
     await assert.rejects(orders.placeOrder(t.deps, t.client, "inexistante", request), code("offer_unavailable"));
     await assert.rejects(orders.placeOrder(t.deps, t.client, "site-vitrine", { ...request, acceptTerms: false }), code("terms_required"));
-    await t.deps.repos.settings.save({ ...(await t.deps.repos.settings.get()), ordersOpen: false });
+    await t.deps.repos.settings.save({ ...(await t.deps.repos.settings.get()), ordersOpen: false, launchEndsOn: null, launchSlots: null });
     await assert.rejects(orders.placeOrder(t.deps, t.client, "site-vitrine", request), code("orders_closed"));
     assert.equal(t.mem.state.orders.length, 0);
   });
@@ -216,6 +216,46 @@ describe("échanges sur une commande", () => {
     await assert.rejects(sendClientMessage(t.deps, other, o.id, "Bonjour"), code("not_found"));
     await assert.rejects(sendAdminMessage(t.deps, t.client, o.id, "Bonjour"), code("forbidden"));
     assert.equal(t.mem.state.messages.length, 0);
+  });
+});
+
+describe("offre de lancement", () => {
+  async function withLaunch(slots: number) {
+    const t = await setup();
+    const offer = (await t.deps.repos.offers.bySlug("site-vitrine"))!;
+    await admin.updateOffer(t.deps, t.me, offer.id, { ...vitrine, launchPriceCents: 69000, launchPerkFr: "Bonus", launchPerkEn: "" });
+    await admin.updateSettings(t.deps, t.me, { depositPct: 30, vatRate: 0, previewDomain: "apercu.alpentic.com", ordersOpen: true, launchEndsOn: "2027-03-31", launchSlots: slots });
+    return t;
+  }
+
+  it("la commande prend le prix de lancement et occupe une place ; ensuite, le prix normal revient", async () => {
+    const t = await withLaunch(2);
+    const c1 = await orders.catalog(t.deps);
+    const v = c1.offers.find((o) => o.slug === "site-vitrine")!;
+    assert.deepEqual([v.totalCents, v.normalTotalCents, v.launch, c1.launch.remaining], [69000, 99000, true, 2]);
+    const a = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    const b = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    const c = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    assert.deepEqual([a, b, c].map((o) => [o.priceCents, o.launch]), [[69000, true], [69000, true], [99000, false]]);
+    assert.equal((await orders.catalog(t.deps)).launch.active, false);
+    // L'acompte est calculé sur le prix de lancement
+    await orders.startPayment(t.deps, t.client, a.id);
+    assert.equal(t.gateway.checkouts[0]!.amountCents, 20700);
+  });
+
+  it("une commande annulée libère sa place", async () => {
+    const t = await withLaunch(1);
+    const a = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    await orders.cancelByClient(t.deps, t.client, a.id);
+    const b = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    assert.equal(b.launch, true);
+  });
+
+  it("après le dernier jour, plus de prix de lancement", async () => {
+    const t = await withLaunch(10);
+    t.clock.t = new Date("2027-04-01T08:00:00Z");
+    const o = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    assert.deepEqual([o.priceCents, o.launch], [99000, false]);
   });
 });
 
@@ -315,7 +355,7 @@ describe("admin", () => {
       () => admin.listOffers(t.deps, null),
       () => admin.getSettings(t.deps, t.client),
       () => admin.listCustomers(t.deps, t.client),
-      () => admin.updateSettings(t.deps, t.client, { depositPct: 50, vatRate: 0, previewDomain: "a.b", ordersOpen: true }),
+      () => admin.updateSettings(t.deps, t.client, { depositPct: 50, vatRate: 0, previewDomain: "a.b", ordersOpen: true, launchEndsOn: null, launchSlots: null }),
     ]) {
       await assert.rejects(call());
     }
@@ -324,7 +364,7 @@ describe("admin", () => {
   it("change l'acompte par défaut, appliqué aux nouvelles commandes seulement", async () => {
     const t = await setup();
     const before = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
-    await admin.updateSettings(t.deps, t.me, { depositPct: 20, vatRate: 20, previewDomain: "apercu.alpentic.com", ordersOpen: true });
+    await admin.updateSettings(t.deps, t.me, { depositPct: 20, vatRate: 20, previewDomain: "apercu.alpentic.com", ordersOpen: true, launchEndsOn: null, launchSlots: null });
     const after = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
     assert.equal(before.depositPct, 30);
     assert.equal(before.vatRate, 0);

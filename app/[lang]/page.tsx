@@ -5,6 +5,8 @@ import ProximityTitle from "@/components/proximity-title";
 import AgentLog from "@/components/agent-log";
 import PortraitScene from "@/components/portrait-scene";
 import Effects from "@/components/effects";
+import { LaunchBanner } from "@/components/launch-banner";
+import { Suspense } from "react";
 import SiteFooter from "@/components/site-footer";
 import DiagnosticSection from "@/components/diagnostic-section";
 import { ArrowLink, Lines } from "@/components/ui";
@@ -193,6 +195,14 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
                 <p className="mt-8">
                   <ArrowLink href={lp(lang, c.href)}>{c.cta}</ArrowLink>
                 </p>
+                {/* Offre de lancement, en direct : absente une fois terminée */}
+                {i === 0 && (
+                  <div className="mt-8">
+                    <Suspense fallback={null}>
+                      <LaunchBanner locale={lang} tone="dark" />
+                    </Suspense>
+                  </div>
+                )}
               </div>
             </section>
           ))}

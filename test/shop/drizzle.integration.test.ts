@@ -60,7 +60,10 @@ describe("adaptateurs Drizzle (PostgreSQL)", { skip: !url && "TEST_DATABASE_URL 
     assert.ok(offers[0]!.includesFr.includes("Référencement de base inclus"));
     assert.ok(offers[1]!.includesFr.some((l) => l.startsWith("Référencement poussé")));
     assert.ok(offers[2]!.includesEn.includes("Advanced SEO included"));
-    assert.deepEqual(await deps.repos.settings.get(), { depositPct: 30, vatRate: 0, previewDomain: "apercu.alpentic.com", ordersOpen: true });
+    assert.deepEqual(await deps.repos.settings.get(), { depositPct: 30, vatRate: 0, previewDomain: "apercu.alpentic.com", ordersOpen: true, launchEndsOn: "2027-03-31", launchSlots: 10 });
+    // Offre de lancement posée par les migrations : 350 € / 690 € / 1 750 €
+    assert.deepEqual(offers.map((o) => o.launchPriceCents), [35000, 69000, 175000]);
+    assert.match(offers[0]!.launchPerkFr, /fiche Google Business/);
   });
 
   it("parcours complet sur la vraie base, du compte au solde", async () => {
@@ -76,7 +79,7 @@ describe("adaptateurs Drizzle (PostgreSQL)", { skip: !url && "TEST_DATABASE_URL 
     const adminUser = await auth.verifyEmail(deps, /t=([\w-]+)/.exec(verifyLink)![1]!);
     assert.equal(adminUser.role, "admin");
 
-    await admin.updateSettings(deps, adminUser, { depositPct: 30, vatRate: 20, previewDomain: "apercu.alpentic.com", ordersOpen: true });
+    await admin.updateSettings(deps, adminUser, { depositPct: 30, vatRate: 20, previewDomain: "apercu.alpentic.com", ordersOpen: true, launchEndsOn: null, launchSlots: null });
     const order = await orders.placeOrder(deps, me, "site-vitrine", { projectName: "Chalet Les Cimes", brief: "", domainMode: "own", domain: "chalet-cimes.fr", acceptTerms: true, waiveWithdrawal: false });
     assert.match(order.number, /^AL-\d{4}-0001$/);
     assert.equal(order.vatRate, 20);

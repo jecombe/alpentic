@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { catalog, type CatalogEntry } from "@/shop/application/orders";
 import { formatEur } from "@/shop/domain/money";
 import { SiteTimeline } from "@/components/diagrams";
+import { LaunchBanner } from "@/components/launch-banner";
 import { AccountHeader, Loading, Notice } from "@/components/shop/account-header";
 import { Check, Field, Radio, TextArea } from "@/components/shop/fields";
 import { ActionForm } from "@/components/shop/form";
@@ -48,6 +49,9 @@ async function Content({ l, searchParams }: { l: Locale; searchParams: PageProps
 
       {!chosen ? (
         <>
+          <div className="mb-[var(--gutter)]">
+            <LaunchBanner locale={l} compact />
+          </div>
           <ul className="grid gap-[var(--gutter)] md:grid-cols-3">
             {cat.offers.map((o) => (
               <li key={o.id}>
@@ -153,11 +157,17 @@ function OfferCard({ o, l, vat, href }: { o: CatalogEntry; l: Locale; vat: numbe
     <>
       <p className="t-h3">{name}</p>
       <p className="mt-2 text-[0.97rem] text-muted">{l === "en" ? o.pitchEn : o.pitchFr}</p>
-      <p className="mt-6 tabular-nums">
+      {o.launch && <p className="t-label mt-5 self-start rounded-full bg-signal px-3 py-1 text-ink">{p.launchTag}</p>}
+      <p className={`${o.launch ? "mt-3" : "mt-6"} tabular-nums`}>
         {o.quoteOnly && <span className="t-label mr-2 text-muted">{p.from}</span>}
         <span className="font-serif text-[2.2rem] leading-none">{formatEur(o.totalCents, l)}</span>
         {vat > 0 && <span className="t-label ml-1.5 text-muted">{shopText(l).order.ttc}</span>}
       </p>
+      {o.launch && (
+        <p className="t-label mt-1.5 text-muted">
+          {p.usualPrice} {formatEur(o.normalTotalCents, l)}
+        </p>
+      )}
       <p className="t-label mt-2 text-muted">
         {o.quoteOnly ? p.quote : `${p.depositOf} ${o.depositPct} % · ${formatEur(o.depositCents, l)}`}
       </p>
@@ -165,6 +175,7 @@ function OfferCard({ o, l, vat, href }: { o: CatalogEntry; l: Locale; vat: numbe
         {(l === "en" ? o.includesEn : o.includesFr).map((i) => (
           <li key={i}>— {i}</li>
         ))}
+        {o.launch && (l === "en" ? o.launchPerkEn : o.launchPerkFr) && <li className="font-medium">★ {l === "en" ? o.launchPerkEn : o.launchPerkFr}</li>}
         {(l === "en" ? o.optionsEn : o.optionsFr).map((i) => (
           <li key={i} className="flex flex-wrap items-center gap-2 pt-1">
             <span>+ {i}</span>

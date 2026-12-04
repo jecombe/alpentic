@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AutomationFlow, SiteTimeline } from "@/components/diagrams";
 import Effects from "@/components/effects";
+import { LaunchBanner } from "@/components/launch-banner";
+import { Suspense } from "react";
 import { ForTab, OfferPanel, OfferSwitcher, OfferTabsProvider } from "@/components/offer-tabs";
 import SiteFooter from "@/components/site-footer";
 import { Label, Lines, PageHero, PriceList, SectionHead } from "@/components/ui";
@@ -226,6 +228,11 @@ export default async function WebIA({ params }: PageProps<"/[lang]/web-ia">) {
                 <Lines lines={[t.web.title[0], <em key="e">{t.web.title[1]}</em>]} />
               </h2>
               <p data-fade className="col-span-12 max-w-md self-end text-muted md:col-span-4 md:col-start-9">{t.web.text}</p>
+            </div>
+            <div className="mt-12">
+              <Suspense fallback={null}>
+                <LaunchBanner locale={lang} />
+              </Suspense>
             </div>
             <div className="mt-14">
               <PriceList offers={webOffers} />

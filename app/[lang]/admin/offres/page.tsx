@@ -26,7 +26,7 @@ export default async function AdminOffers() {
               </span>
               <span className="tabular-nums text-muted">
                 {o.quoteOnly && "dès "}
-                {formatEur(o.priceCents)} HT · {o.depositPct ? `acompte ${o.depositPct} %` : "acompte par défaut"} · hébergement {formatEur(o.hostingMonthlyCents)}/mois
+                {formatEur(o.priceCents)} HT{o.launchPriceCents ? ` (lancement : ${formatEur(o.launchPriceCents)})` : ""} · {o.depositPct ? `acompte ${o.depositPct} %` : "acompte par défaut"} · hébergement {formatEur(o.hostingMonthlyCents)}/mois
               </span>
             </summary>
             <div className="px-5 pb-4">
@@ -57,6 +57,9 @@ function OfferFields({ o }: { o?: Offer }) {
       <Field label="Ordre d'affichage" name="position" type="number" defaultValue={o?.position ?? 10} />
       <Field label="Prix HT (€)" name="price" inputMode="decimal" defaultValue={o ? String(o.priceCents / 100) : ""} required />
       <Field label="Acompte (%) — vide = réglage général" name="depositPct" type="number" min={1} max={100} defaultValue={o?.depositPct ?? ""} />
+      <Field label="Prix de lancement HT (€) — vide = aucun" name="launchPrice" inputMode="decimal" defaultValue={o?.launchPriceCents ? String(o.launchPriceCents / 100) : ""} hint="Appliqué pendant l'offre de lancement (dates et places dans Réglages)." />
+      <Field label="Bonus de lancement (FR)" name="launchPerkFr" defaultValue={o?.launchPerkFr} placeholder="Ex. fiche Google Business incluse" />
+      <Field label="Bonus de lancement (EN)" name="launchPerkEn" defaultValue={o?.launchPerkEn} />
       <Field label="Hébergement (€/mois HT)" name="hosting" inputMode="decimal" defaultValue={o ? String(o.hostingMonthlyCents / 100) : "29"} />
       <div className="flex flex-col justify-end gap-2 pb-1">
         <Check name="quoteOnly" defaultChecked={o?.quoteOnly}>

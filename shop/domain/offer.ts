@@ -15,6 +15,11 @@ export type Offer = {
   optionsEn: string[];
   // Hors taxes, en centimes. Sur devis : prix « à partir de ».
   priceCents: number;
+  // Prix pendant l'offre de lancement (null : pas de prix de lancement pour cette offre)
+  launchPriceCents: number | null;
+  // Ce que l'offre de lancement ajoute (ex. « fiche Google Business incluse »), affiché pendant l'offre
+  launchPerkFr: string;
+  launchPerkEn: string;
   quoteOnly: boolean;
   // Acompte propre à l'offre ; null = réglage général
   depositPct: number | null;
@@ -44,6 +49,9 @@ export function validateOffer(o: OfferInput): OfferInput {
   if (!nameFr) throw new ShopError("offer_name_required", "nameFr");
   if (!Number.isInteger(o.priceCents) || o.priceCents <= 0) throw new ShopError("invalid_price", "priceCents");
   if (!Number.isInteger(o.hostingMonthlyCents) || o.hostingMonthlyCents < 0) throw new ShopError("invalid_price", "hostingMonthlyCents");
+  if (o.launchPriceCents !== null && (!Number.isInteger(o.launchPriceCents) || o.launchPriceCents <= 0 || o.launchPriceCents >= o.priceCents)) {
+    throw new ShopError("invalid_launch", "launchPrice");
+  }
   if (o.depositPct !== null && (!Number.isInteger(o.depositPct) || o.depositPct < 1 || o.depositPct > 100)) {
     throw new ShopError("invalid_deposit", "depositPct");
   }
@@ -57,6 +65,8 @@ export function validateOffer(o: OfferInput): OfferInput {
     includesFr: lines(o.includesFr),
     includesEn: lines(o.includesEn),
     ...options(o.optionsFr, o.optionsEn),
+    launchPerkFr: o.launchPerkFr.trim(),
+    launchPerkEn: o.launchPerkEn.trim() || o.launchPerkFr.trim(),
     position: Number.isInteger(o.position) ? o.position : 0,
   };
 }

@@ -29,7 +29,8 @@ export type ErrorCode =
   | "offer_name_required"
   | "payment_unavailable"
   | "message_empty"
-  | "message_too_long";
+  | "message_too_long"
+  | "invalid_launch";
 
 export class ShopError extends Error {
   readonly code: ErrorCode;

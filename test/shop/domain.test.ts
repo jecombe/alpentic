@@ -15,6 +15,7 @@ import {
 import { normalizeProfile, assertEmail, assertPassword } from "../../shop/domain/user.ts";
 import { validateSettings } from "../../shop/domain/settings.ts";
 import { validateOffer } from "../../shop/domain/offer.ts";
+import { launchState, priceNow } from "../../shop/domain/launch.ts";
 
 const code = (c: string) => (e: unknown) => (e as { code?: string }).code === c;
 
@@ -128,14 +129,14 @@ describe("utilisateurs, réglages, offres", () => {
   });
 
   it("borne les réglages", () => {
-    assert.throws(() => validateSettings({ depositPct: 0, vatRate: 0, previewDomain: "a.b", ordersOpen: true }), code("invalid_deposit"));
-    assert.throws(() => validateSettings({ depositPct: 30, vatRate: -1, previewDomain: "a.b", ordersOpen: true }), code("invalid_vat"));
-    assert.throws(() => validateSettings({ depositPct: 30, vatRate: 20, previewDomain: "nope", ordersOpen: true }), code("invalid_preview_domain"));
-    assert.equal(validateSettings({ depositPct: 20, vatRate: 20, previewDomain: " Apercu.Alpentic.com ", ordersOpen: false }).previewDomain, "apercu.alpentic.com");
+    assert.throws(() => validateSettings({ depositPct: 0, vatRate: 0, previewDomain: "a.b", ordersOpen: true, launchEndsOn: null, launchSlots: null }), code("invalid_deposit"));
+    assert.throws(() => validateSettings({ depositPct: 30, vatRate: -1, previewDomain: "a.b", ordersOpen: true, launchEndsOn: null, launchSlots: null }), code("invalid_vat"));
+    assert.throws(() => validateSettings({ depositPct: 30, vatRate: 20, previewDomain: "nope", ordersOpen: true, launchEndsOn: null, launchSlots: null }), code("invalid_preview_domain"));
+    assert.equal(validateSettings({ depositPct: 20, vatRate: 20, previewDomain: " Apercu.Alpentic.com ", ordersOpen: false, launchEndsOn: null, launchSlots: null }).previewDomain, "apercu.alpentic.com");
   });
 
   it("valide une offre", () => {
-    const o = { slug: "site-vitrine", nameFr: "Site", nameEn: "", pitchFr: "", pitchEn: "", includesFr: [" a ", ""], includesEn: [], optionsFr: [], optionsEn: [], priceCents: 99000, quoteOnly: false, depositPct: null, hostingMonthlyCents: 2900, active: true, position: 1 };
+    const o = { slug: "site-vitrine", nameFr: "Site", nameEn: "", pitchFr: "", pitchEn: "", includesFr: [" a ", ""], includesEn: [], optionsFr: [], optionsEn: [], launchPriceCents: null, launchPerkFr: "", launchPerkEn: "", priceCents: 99000, quoteOnly: false, depositPct: null, hostingMonthlyCents: 2900, active: true, position: 1 };
     const v = validateOffer(o);
     assert.equal(v.nameEn, "Site");
     assert.deepEqual(v.includesFr, ["a"]);
@@ -146,5 +147,33 @@ describe("utilisateurs, réglages, offres", () => {
     assert.deepEqual(withOptions.optionsEn, ["AI automation", "Boutique"]);
     assert.throws(() => validateOffer({ ...o, priceCents: 0 }), code("invalid_price"));
     assert.throws(() => validateOffer({ ...o, depositPct: 150 }), code("invalid_deposit"));
+  });
+});
+
+describe("offre de lancement", () => {
+  const s = { launchEndsOn: "2027-03-31", launchSlots: 10 };
+  const winter = new Date("2027-03-31T22:30:00Z"); // 23 h 30 à Paris, dernier jour
+  it("court jusqu'à la fin du dernier jour, heure de Paris, et tant qu'il reste des places", () => {
+    assert.deepEqual(launchState(s, new Date("2026-12-04T10:00:00Z"), 3), { active: true, remaining: 7, endsOn: "2027-03-31" });
+    assert.equal(launchState(s, winter, 0).active, true);
+    assert.equal(launchState(s, new Date("2027-03-31T23:00:01Z"), 0).active, false, "terminée à minuit");
+    assert.deepEqual(launchState(s, new Date("2026-12-04T10:00:00Z"), 10), { active: false, remaining: 0, endsOn: "2027-03-31" });
+    assert.equal(launchState({ launchEndsOn: null, launchSlots: null }, winter, 0).active, false, "pas configurée : pas d'offre");
+    assert.equal(launchState({ launchEndsOn: null, launchSlots: 2 }, winter, 1).active, true, "limite en places seulement");
+  });
+  it("applique le prix de lancement seulement s'il est plus bas et que l'offre est active", () => {
+    const on = { active: true, remaining: 5, endsOn: null };
+    const off = { active: false, remaining: 0, endsOn: null };
+    assert.deepEqual(priceNow({ priceCents: 49000, launchPriceCents: 35000 }, on), { cents: 35000, launch: true });
+    assert.deepEqual(priceNow({ priceCents: 49000, launchPriceCents: 35000 }, off), { cents: 49000, launch: false });
+    assert.deepEqual(priceNow({ priceCents: 49000, launchPriceCents: null }, on), { cents: 49000, launch: false });
+  });
+  it("refuse un prix de lancement supérieur au prix normal et des réglages invalides", () => {
+    const base = { slug: "x", nameFr: "X", nameEn: "", pitchFr: "", pitchEn: "", includesFr: [], includesEn: [], optionsFr: [], optionsEn: [], launchPriceCents: 50000, launchPerkFr: "", launchPerkEn: "", priceCents: 49000, quoteOnly: false, depositPct: null, hostingMonthlyCents: 0, active: true, position: 1 };
+    assert.throws(() => validateOffer(base), code("invalid_launch"));
+    const settings = { depositPct: 30, vatRate: 0, previewDomain: "a.b", ordersOpen: true, launchEndsOn: "31/03/2027", launchSlots: 10 };
+    assert.throws(() => validateSettings(settings), code("invalid_launch"));
+    assert.throws(() => validateSettings({ ...settings, launchEndsOn: "2027-03-31", launchSlots: -1 }), code("invalid_launch"));
+    assert.equal(validateSettings({ ...settings, launchEndsOn: " " }).launchEndsOn, null);
   });
 });

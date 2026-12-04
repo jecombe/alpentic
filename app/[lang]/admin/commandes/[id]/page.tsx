@@ -54,6 +54,7 @@ export default async function AdminOrder({ params }: PageProps<"/[lang]/admin/co
       <h1 className="t-h2 mt-4">{o.projectName}</h1>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <StatusPill status={o.status} l="fr" />
+        {o.launch && <span className="t-label rounded-full bg-signal px-3 py-1 text-ink">Offre de lancement</span>}
         <span className="t-label text-muted">
           {o.offerNameFr} · passée le {date(o.createdAt)}
         </span>

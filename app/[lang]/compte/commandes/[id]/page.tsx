@@ -128,6 +128,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
                     <span>{o.balance}</span> <span>{formatEur(a.balance, l)}</span>
                   </p>
                   {order.vatRate === 0 && <p className="pt-1 text-[0.85rem] text-muted">{o.vatNone}</p>}
+                  {order.launch && <p className="t-label pt-1 text-ink">★ {o.launch}</p>}
                 </dd>
               </div>
             )}

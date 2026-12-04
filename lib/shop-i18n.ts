@@ -36,6 +36,7 @@ const errorsFr: Record<ErrorCode, string> = {
   payment_unavailable: "Le paiement en ligne n'est pas encore ouvert. Écrivez-moi à contact@alpentic.com.",
   message_empty: "Écrivez votre message.",
   message_too_long: "Message trop long (4 000 caractères au plus).",
+  invalid_launch: "Offre de lancement invalide : date AAAA-MM-JJ, nombre de places entier, prix de lancement inférieur au prix normal.",
 };
 
 const errorsEn: Record<ErrorCode, string> = {
@@ -69,6 +70,7 @@ const errorsEn: Record<ErrorCode, string> = {
   payment_unavailable: "Online payment isn't open yet. Email me at contact@alpentic.com.",
   message_empty: "Please write your message.",
   message_too_long: "Message too long (4,000 characters max).",
+  invalid_launch: "Invalid launch offer.",
 };
 
 export const errorMessage = (code: ErrorCode, l: Locale) => (l === "en" ? errorsEn : errorsFr)[code];
@@ -178,6 +180,7 @@ const fr = {
     paidCancel: "Paiement interrompu : vous pouvez réessayer quand vous voulez.",
     withdrawal: "Délai de rétractation : les travaux commencent le",
     vatNone: "TVA non applicable, art. 293 B du CGI",
+    launch: "Prix de l'offre de lancement",
     ttc: "TTC",
     back: "Toutes mes commandes",
     steps: ["Commande", "Acompte", "Production", "Livraison", "Solde"],
@@ -206,6 +209,8 @@ const fr = {
     briefPlaceholder: "Votre activité, ce que le site doit faire, des sites que vous aimez…",
     optionsTitle: "Options",
     optionTag: "en option",
+    launchTag: "Prix de lancement",
+    usualPrice: "tarif habituel",
     domainTitle: "Nom de domaine",
     own: "J'ai déjà un nom de domaine",
     buy: "Je veux un nouveau nom de domaine",
@@ -313,6 +318,7 @@ const en: typeof fr = {
     paidCancel: "Payment interrupted: you can try again whenever you like.",
     withdrawal: "Withdrawal period: work starts on",
     vatNone: "VAT not applicable, art. 293 B of the French tax code",
+    launch: "Launch offer price",
     ttc: "incl. tax",
     back: "All my orders",
     steps: ["Order", "Deposit", "Production", "Delivery", "Balance"],
@@ -341,6 +347,8 @@ const en: typeof fr = {
     briefPlaceholder: "Your business, what the website should do, websites you like…",
     optionsTitle: "Options",
     optionTag: "optional",
+    launchTag: "Launch price",
+    usualPrice: "usual price",
     domainTitle: "Domain name",
     own: "I already have a domain name",
     buy: "I want a new domain name",

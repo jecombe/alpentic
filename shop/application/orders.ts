@@ -1,5 +1,6 @@
 import { ShopError } from "../domain/errors.ts";
 import { split } from "../domain/money.ts";
+import { launchState, priceNow, type LaunchState } from "../domain/launch.ts";
 import type { Offer } from "../domain/offer.ts";
 import {
   amountDue,
@@ -22,19 +23,23 @@ const accountUrl = (d: Deps, l: "fr" | "en", orderId?: string) =>
   `${d.config.baseUrl}${l === "en" ? "/en" : ""}/compte${orderId ? `/commandes/${orderId}` : ""}`;
 export const adminOrderUrl = (d: Deps, orderId: string) => `${d.config.baseUrl}/admin/commandes/${orderId}`;
 
-export type CatalogEntry = Offer & { depositPct: number; totalCents: number; depositCents: number };
+// Prix affichés : celui qui s'applique maintenant (lancement ou normal), et le prix normal TTC pour mémoire
+export type CatalogEntry = Offer & { depositPct: number; totalCents: number; depositCents: number; launch: boolean; normalTotalCents: number };
 
 // Offres en vente, avec le total TTC et l'acompte calculés selon les réglages du moment
-export async function catalog(d: Deps): Promise<{ offers: CatalogEntry[]; ordersOpen: boolean; vatRate: number; depositPct: number }> {
-  const [offers, settings] = await Promise.all([d.repos.offers.list({ activeOnly: true }), d.repos.settings.get()]);
+export async function catalog(d: Deps): Promise<{ offers: CatalogEntry[]; ordersOpen: boolean; vatRate: number; depositPct: number; launch: LaunchState }> {
+  const [offers, settings, used] = await Promise.all([d.repos.offers.list({ activeOnly: true }), d.repos.settings.get(), d.repos.orders.countLaunch()]);
+  const launch = launchState(settings, d.clock.now(), used);
   return {
     ordersOpen: settings.ordersOpen,
     vatRate: settings.vatRate,
     depositPct: settings.depositPct,
+    launch,
     offers: offers.map((o) => {
       const pct = o.depositPct ?? settings.depositPct;
-      const s = split(o.priceCents, settings.vatRate, pct);
-      return { ...o, depositPct: pct, totalCents: s.total, depositCents: s.deposit };
+      const price = priceNow(o, launch);
+      const s = split(price.cents, settings.vatRate, pct);
+      return { ...o, depositPct: pct, totalCents: s.total, depositCents: s.deposit, launch: price.launch, normalTotalCents: split(o.priceCents, settings.vatRate, pct).total };
     }),
   };
 }
@@ -46,8 +51,10 @@ export async function placeOrder(d: Deps, user: User, offerSlug: string, req: Or
     if (!settings.ordersOpen) throw new ShopError("orders_closed");
     const offer = await repos.offers.bySlug(offerSlug);
     if (!offer || !offer.active) throw new ShopError("offer_unavailable");
-    const seq = await repos.orders.nextSequence();
     const now = d.clock.now();
+    // Le prix de lancement s'applique tant qu'il reste des places et que l'offre n'est pas finie
+    const price = priceNow(offer, launchState(settings, now, await repos.orders.countLaunch()));
+    const seq = await repos.orders.nextSequence();
     const o = await repos.orders.create({
       number: orderNumber(now.getFullYear(), seq),
       userId: user.id,
@@ -62,7 +69,8 @@ export async function placeOrder(d: Deps, user: User, offerSlug: string, req: Or
       domain: r.domain,
       // Seules les options réellement proposées par l'offre sont retenues
       options: r.options.filter((i) => i < offer.optionsFr.length).map((i) => ({ fr: offer.optionsFr[i]!, en: offer.optionsEn[i] ?? offer.optionsFr[i]! })),
-      priceCents: offer.quoteOnly ? null : offer.priceCents,
+      priceCents: offer.quoteOnly ? null : price.cents,
+      launch: price.launch,
       depositPct: offer.depositPct ?? settings.depositPct,
       vatRate: settings.vatRate,
       hostingMonthlyCents: offer.hostingMonthlyCents,
@@ -70,7 +78,7 @@ export async function placeOrder(d: Deps, user: User, offerSlug: string, req: Or
       termsAcceptedAt: now,
       withdrawalWaiverAt: user.kind === "particulier" && r.waiveWithdrawal ? now : null,
     });
-    await repos.audit.record({ actorId: user.id, orderId: o.id, action: "order.placed", data: { offer: offer.slug } });
+    await repos.audit.record({ actorId: user.id, orderId: o.id, action: "order.placed", data: { offer: offer.slug, ...(price.launch ? { launch: true } : {}) } });
     return o;
   });
   await d.mailer.send(
@@ -79,7 +87,7 @@ export async function placeOrder(d: Deps, user: User, offerSlug: string, req: Or
       `${order.status === "quote_requested" ? "Demande de devis" : "Nouvelle commande"} ${order.number}`,
       [
         `${user.name}${user.company ? ` (${user.company})` : ""} <${user.email}>`,
-        `${order.offerNameFr} · ${order.projectName}`,
+        `${order.offerNameFr} · ${order.projectName}${order.launch ? " · offre de lancement" : ""}`,
         ...(order.options.length ? [`Options : ${order.options.map((o) => o.fr).join(", ")}`] : []),
         "",
         order.brief || "(pas de description)",

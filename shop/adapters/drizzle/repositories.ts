@@ -150,6 +150,10 @@ export function drizzleRepos(db: Executor): Repos {
     },
 
     orders: {
+      async countLaunch() {
+        const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(t.orders).where(and(eq(t.orders.launch, true), sql`${t.orders.status} <> 'cancelled'`));
+        return r!.n;
+      },
       async nextSequence() {
         const res = await db.execute<{ n: string }>(sql`SELECT nextval('shop.order_number') AS n`);
         return Number(res[0]!.n);
@@ -252,10 +256,12 @@ export function drizzleRepos(db: Executor): Repos {
       },
       async save(s) {
         for (const [key, value] of Object.entries(s)) {
+          // Toujours en JSON : un réglage vide devient la valeur JSON null, pas un NULL SQL
+          const json = sql`${JSON.stringify(value ?? null)}::jsonb`;
           await db
             .insert(t.settings)
-            .values({ key, value })
-            .onConflictDoUpdate({ target: t.settings.key, set: { value, updatedAt: new Date() } });
+            .values({ key, value: json })
+            .onConflictDoUpdate({ target: t.settings.key, set: { value: json, updatedAt: new Date() } });
         }
       },
     },

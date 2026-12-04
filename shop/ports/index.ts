@@ -53,6 +53,8 @@ export type OrderWithCustomer = Order & { customer: Pick<User, "id" | "email" | 
 
 export interface OrderRepository {
   nextSequence(): Promise<number>;
+  // Commandes passées au prix de lancement et non annulées (places de l'offre déjà prises)
+  countLaunch(): Promise<number>;
   create(o: NewOrder): Promise<Order>;
   byId(id: string): Promise<Order | null>;
   withCustomer(id: string): Promise<OrderWithCustomer | null>;

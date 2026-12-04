@@ -147,6 +147,9 @@ export function memoryRepos(clock: Clock): { repos: Repos; state: State; tx: Dep
       },
     },
     orders: {
+      async countLaunch() {
+        return s.orders.filter((o) => o.launch && o.status !== "cancelled").length;
+      },
       async nextSequence() {
         return ++s.orderSeq;
       },

@@ -1,5 +1,8 @@
 import { convertToModelMessages, createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage } from "ai";
 import { carePlan, cases, iaOffers, webOffers, type Offer } from "@/lib/content";
+import { catalog } from "@/shop/application/orders";
+import { formatEur } from "@/shop/domain/money";
+import { shop } from "@/shop/container";
 import { cleanProfile, LIMITS, profileToText } from "@/lib/diagnostic";
 
 const offerLines = (offers: Offer[]) => offers.map((o) => `- ${o.name} (${o.price}) : ${o.pitch} Inclus : ${o.includes.join(", ")}.`).join("\n");
@@ -23,14 +26,14 @@ const LANGUAGE = {
 LANGUE : le visiteur est sur la version anglaise du site. Rédige TOUTES tes réponses en anglais britannique naturel (pas de vouvoiement à traduire : ton direct et chaleureux). Les titres deviennent "## What I suggest", "## What changes", "## Indicative budget". Écris les prix à l'anglaise (€490, €29/month). Le bouton s'appelle "Get my free quote".`,
 };
 
-function instructions(profile: string, lang: "fr" | "en") {
+function instructions(profile: string, lang: "fr" | "en", launch = "") {
   return `Tu es l'assistant diagnostic d'Alpentic, le studio web et IA de Jérémy, développeur basé en Savoie qui travaille à distance avec des entreprises en France et à l'étranger. Alpentic crée des sites web, intègre l'IA dans les logiciels que les entreprises utilisent déjà et automatise les tâches répétitives. Alpentic démarre : les prix sont volontairement accessibles. Pas de formation d'équipe pour le moment, ne la propose pas. Jérémy travaille à distance (visio, téléphone, messages) et peut se déplacer en Savoie si besoin. Ne parle pas de saison ni de station : les visiteurs viennent de partout. Vocabulaire : parle d'automatisations et de tâches qui se font toutes seules plutôt que d'« IA » ; n'emploie le mot IA que si le visiteur l'emploie. La création de site (commande en ligne, site en ligne en 7 jours, solde payé une fois le site validé) est la porte d'entrée : propose-la dès qu'il est question de site. N'emploie pas le mot « express ».
 
 Le prospect vient de répondre à un questionnaire :
 ${profile}
 
 Catalogue Alpentic (prix HT, seuls prix que tu peux citer) :
-${CATALOGUE}
+${CATALOGUE}${launch}
 
 TA PREMIÈRE RÉPONSE : une proposition sur mesure, en français, vouvoiement, ton direct et chaleureux, sans jargon.
 Structure exacte, en Markdown simple :
@@ -42,6 +45,20 @@ Structure exacte, en Markdown simple :
 Maximum 230 mots.
 
 ENSUITE : réponds aux questions de suivi en 120 mots maximum, toujours en lien avec son activité. Si on te demande autre chose que les services d'Alpentic, ramène poliment la conversation au projet. Ne promets jamais de délai ou de prix ferme : le devis final vient de Jérémy. N'invente pas de références clients. Ne demande pas de coordonnées dans le texte : un formulaire s'en charge.${LANGUAGE[lang]}`;
+}
+
+// Offre de lancement en cours, lue en direct : l'assistant ne cite jamais un prix périmé
+async function launchText(): Promise<string> {
+  try {
+    const c = await catalog(await shop());
+    const offers = c.offers.filter((o) => o.launch);
+    if (!c.launch.active || !offers.length) return "";
+    const lines = offers.map((o) => `- ${o.nameFr} : ${o.quoteOnly ? "dès " : ""}${formatEur(o.totalCents)} (tarif habituel ${formatEur(o.normalTotalCents)})${o.launchPerkFr ? `, ${o.launchPerkFr}` : ""}`);
+    const limits = [c.launch.remaining !== null ? `${c.launch.remaining} places restantes` : null, c.launch.endsOn ? `jusqu'au ${c.launch.endsOn}` : null].filter(Boolean).join(", ");
+    return `\nOFFRE DE LANCEMENT EN COURS (${limits}), pour les premiers clients en échange d'un avis Google et du droit de montrer le site :\n${lines.join("\n")}\nQuand tu cites ces offres de site, donne le prix de lancement en précisant le tarif habituel.\n`;
+  } catch {
+    return "";
+  }
 }
 
 export async function POST(req: Request) {
@@ -71,7 +88,7 @@ export async function POST(req: Request) {
 
   const result = streamText({
     model: "anthropic/claude-sonnet-5.5",
-    instructions: instructions(profileToText(profile), lang),
+    instructions: instructions(profileToText(profile), lang, await launchText()),
     messages: await convertToModelMessages(safe),
     maxOutputTokens: 900,
   });

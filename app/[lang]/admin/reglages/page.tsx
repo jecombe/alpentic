@@ -24,6 +24,12 @@ export default async function AdminSettings() {
           hint="0 tant que tu es en franchise de TVA : les pages affichent « TVA non applicable, art. 293 B du CGI »."
         />
         <Field label="Domaine des aperçus" name="previewDomain" defaultValue={s.previewDomain} required hint="Les sites en fabrication sont servis sous <client>.<ce domaine>. Il faut une entrée DNS joker *.ce-domaine vers le VPS." />
+        <fieldset className="space-y-4 rounded-[6px] border border-rule p-4">
+          <legend className="t-label px-1">Offre de lancement</legend>
+          <Field label="Dernier jour de l'offre" name="launchEndsOn" type="date" defaultValue={s.launchEndsOn ?? ""} hint="Vide : pas de date de fin." />
+          <Field label="Nombre de places" name="launchSlots" type="number" min={0} defaultValue={s.launchSlots ?? ""} hint="Commandes au prix de lancement (les annulées libèrent leur place). Vide : sans limite. 0 : offre arrêtée." />
+          <p className="text-[0.9rem] text-muted">Les prix de lancement se règlent offre par offre, dans « Offres et prix ».</p>
+        </fieldset>
         <Check name="ordersOpen" defaultChecked={s.ordersOpen}>
           Commandes ouvertes
         </Check>
