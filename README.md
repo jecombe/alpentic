@@ -101,6 +101,30 @@ docker compose exec prospect node src/cli.ts enrich 12 45   # étudier des prosp
 
 Sur Telegram : `/resume`, `/stats`, `/chercher`, `/etudier`, `/pause`, `/reprendre`. Tu peux aussi écrire normalement (« réécris le mail du prospect 12 en plus court ») : l'agent propose l'action et attend ton accord.
 
+### Partager le bot dans un groupe
+
+Tout le monde dans le groupe voit les messages du bot, mais seul toi peux agir. Les autres sont en lecture seule : leurs commandes sont ignorées, et un bouton leur répond « Lecture seule ».
+
+1. Crée un groupe Telegram, ajoutes-y @Alpentic_bot et les personnes à inviter.
+2. Écris `/start` dans le groupe : le bot répond l'identifiant du groupe (un nombre négatif).
+3. Dans `/opt/alpentic/.env` :
+   ```
+   TELEGRAM_ADMIN_ID=<ton identifiant, l'ancienne valeur de TELEGRAM_CHAT_ID>
+   TELEGRAM_CHAT_ID=<identifiant du groupe>
+   ```
+   puis `docker compose up -d prospect`.
+4. Pour lui parler librement dans le groupe sans répondre à un de ses messages, désactive le mode confidentialité du bot : @BotFather → `/setprivacy` → Disable.
+
+Pour donner des droits à quelqu'un, ajoute `TELEGRAM_USERS=123456789:stats+run` (plusieurs personnes séparées par des virgules). Son identifiant s'affiche quand il écrit `/aide`. Droits possibles :
+
+| Droit | Permet |
+|---|---|
+| `stats` | `/stats` |
+| `run` | `/chercher`, `/etudier`, `/resume` |
+| `drafts` | valider, modifier ou ignorer les brouillons, donc envoyer des e-mails |
+| `opportunities` | trier les opportunités |
+| `admin` | tout, y compris `/pause` et la discussion libre |
+
 ### Développer
 
 ```bash

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { Bot, InlineKeyboard, type Context } from "grammy";
+import { Bot, InlineKeyboard, type Context, type NextFunction } from "grammy";
 import type { App, Notifier } from "../app.ts";
 import type { LeadStatus } from "../db/schema.ts";
 import { sendApprovedDraft } from "../mail/send.ts";
@@ -7,8 +7,11 @@ import { chatSchema, chatSystem, rewriteSchema, rewriteSystem } from "../ai/prom
 import { nafLabel } from "../naf.ts";
 import { statsLine } from "../text.ts";
 import { draftCard, draftStatusLine, esc, opportunityCard } from "./format.ts";
+import { makeAccess, type Right } from "./access.ts";
 
-// Le bot ne répond qu'à toi (TELEGRAM_CHAT_ID). Tout envoi d'e-mail passe par deux appuis :
+// Le bot ne parle que dans une conversation (TELEGRAM_CHAT_ID : ta conversation privée ou ton
+// groupe). Tout le monde y voit les messages, mais seuls toi (TELEGRAM_ADMIN_ID) et les membres
+// à qui tu as donné un droit (TELEGRAM_USERS) peuvent agir. Tout envoi d'e-mail passe par deux appuis :
 // « Envoyer », puis « Oui, envoyer à … ». Les actions proposées par l'IA attendent aussi ton feu vert.
 
 export type JobName = "collect" | "enrich" | "digest" | "inbox";
@@ -34,8 +37,9 @@ type PendingAction = { type: string; leadId: number | null; instruction: string 
 export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botInfo"] } = {}) {
   const bot = new Bot(app.config.TELEGRAM_BOT_TOKEN, opts.botInfo ? { botInfo: opts.botInfo } : {});
   const chatId = app.config.TELEGRAM_CHAT_ID;
+  const access = makeAccess(app.config.TELEGRAM_ADMIN_ID ?? chatId, app.config.TELEGRAM_USERS);
   const dashboard = app.config.PUBLIC_URL.startsWith("https://") ? app.config.PUBLIC_URL : undefined;
-  const pendingEdit = new Map<number, number>(); // chat → brouillon en cours de modification
+  const pendingEdit = new Map<number, number>(); // personne → brouillon en cours de modification
   const pendingActions = new Map<string, PendingAction>();
 
   const loadDraft = (id: number) => app.repo.drafts.withLead(id);
@@ -91,7 +95,7 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
       .catch((err) => notifier.text(`⚠️ ${esc(label)} a échoué : ${esc(err instanceof Error ? err.message : String(err))}`));
   };
 
-  // ── Sécurité : un seul interlocuteur ────────────────────────────────────────
+  // ── Sécurité : une seule conversation, et des droits par personne ───────────
   bot.use(async (ctx, next) => {
     if (ctx.chat?.id === chatId || ctx.callbackQuery?.message?.chat.id === chatId) return next();
     if (ctx.message?.text?.startsWith("/start")) {
@@ -99,9 +103,17 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
     }
   });
 
-  bot.command(["start", "aide", "help"], (ctx) => ctx.reply(HELP, { parse_mode: "HTML" }));
+  // Sans le droit, une commande ou un message est ignoré ; un bouton répond « lecture seule »
+  const need = (right: Right) => async (ctx: Context, next: NextFunction) => {
+    if (access.can(ctx.from?.id, right)) return next();
+    if (ctx.callbackQuery) await ctx.answerCallbackQuery({ text: "Lecture seule : tu n'as pas le droit de faire ça." });
+  };
 
-  bot.command("stats", async (ctx) => {
+  bot.command(["start", "aide", "help"], (ctx) =>
+    ctx.reply(access.can(ctx.from?.id, "admin") ? HELP : `${HELP}\n\n<i>Tu es en lecture seule${ctx.from ? ` (ton identifiant : ${ctx.from.id})` : ""}.</i>`, { parse_mode: "HTML" }),
+  );
+
+  bot.command("stats", need("stats"), async (ctx) => {
     const rows = await app.repo.leads.countByStatus();
     const by = Object.fromEntries(rows.map((r) => [r.status, r.n])) as Record<string, number>;
     const m = await app.repo.drafts.counts();
@@ -121,20 +133,20 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
     );
   });
 
-  bot.command("resume", (ctx) => background(ctx, "digest", "Résumé"));
-  bot.command("chercher", (ctx) => background(ctx, "collect", "Recherche de prospects"));
-  bot.command("etudier", (ctx) => background(ctx, "enrich", "Étude des prospects"));
-  bot.command("pause", async (ctx) => {
+  bot.command("resume", need("run"), (ctx) => background(ctx, "digest", "Résumé"));
+  bot.command("chercher", need("run"), (ctx) => background(ctx, "collect", "Recherche de prospects"));
+  bot.command("etudier", need("run"), (ctx) => background(ctx, "enrich", "Étude des prospects"));
+  bot.command("pause", need("admin"), async (ctx) => {
     await app.repo.settings.set("paused", true);
     await ctx.reply("⏸ Tâches automatiques en pause. /reprendre pour les relancer.");
   });
-  bot.command("reprendre", async (ctx) => {
+  bot.command("reprendre", need("admin"), async (ctx) => {
     await app.repo.settings.set("paused", false);
     await ctx.reply("▶️ C'est reparti.");
   });
 
   // ── Boutons des cartes ──────────────────────────────────────────────────────
-  bot.callbackQuery(/^send:(\d+)$/, async (ctx) => {
+  bot.callbackQuery(/^send:(\d+)$/, need("drafts"), async (ctx) => {
     const id = Number(ctx.match[1]);
     const found = await loadDraft(id);
     if (!found || found.draft.status !== "pending") return ctx.answerCallbackQuery("Ce brouillon n'est plus en attente.");
@@ -144,12 +156,12 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
     await ctx.answerCallbackQuery();
   });
 
-  bot.callbackQuery(/^back:(\d+)$/, async (ctx) => {
+  bot.callbackQuery(/^back:(\d+)$/, need("drafts"), async (ctx) => {
     await ctx.editMessageReplyMarkup({ reply_markup: cardKeyboard(Number(ctx.match[1])) });
     await ctx.answerCallbackQuery();
   });
 
-  bot.callbackQuery(/^sendok:(\d+)$/, async (ctx) => {
+  bot.callbackQuery(/^sendok:(\d+)$/, need("drafts"), async (ctx) => {
     const id = Number(ctx.match[1]);
     await ctx.answerCallbackQuery("Envoi…");
     await ctx.editMessageReplyMarkup({ reply_markup: { inline_keyboard: [] } });
@@ -164,7 +176,7 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
     });
   });
 
-  bot.callbackQuery(/^skip:(\d+)$/, async (ctx) => {
+  bot.callbackQuery(/^skip:(\d+)$/, need("drafts"), async (ctx) => {
     const id = Number(ctx.match[1]);
     const found = await loadDraft(id);
     if (!found || found.draft.status !== "pending") return ctx.answerCallbackQuery("Déjà traité.");
@@ -175,11 +187,11 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
     await ctx.answerCallbackQuery("Ignoré");
   });
 
-  bot.callbackQuery(/^edit:(\d+)$/, async (ctx) => {
+  bot.callbackQuery(/^edit:(\d+)$/, need("drafts"), async (ctx) => {
     const id = Number(ctx.match[1]);
     const found = await loadDraft(id);
     if (!found || found.draft.status !== "pending") return ctx.answerCallbackQuery("Ce brouillon n'est plus en attente.");
-    pendingEdit.set(chatId, id);
+    pendingEdit.set(ctx.from.id, id);
     await ctx.answerCallbackQuery();
     await ctx.reply(`Que faut-il changer dans l'e-mail pour <b>${esc(found.lead.name)}</b> ?`, {
       parse_mode: "HTML",
@@ -187,14 +199,14 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
     });
   });
 
-  bot.callbackQuery(/^opp:(yes|no):(\d+)$/, async (ctx) => {
+  bot.callbackQuery(/^opp:(yes|no):(\d+)$/, need("opportunities"), async (ctx) => {
     const yes = ctx.match[1] === "yes";
     await app.repo.opportunities.setStatus(Number(ctx.match[2]), yes ? "interested" : "dismissed");
     await ctx.editMessageReplyMarkup({ reply_markup: { inline_keyboard: [] } });
     await ctx.answerCallbackQuery(yes ? "Noté comme intéressant" : "Écarté");
   });
 
-  bot.callbackQuery(/^act:(yes|no):(\w+)$/, async (ctx) => {
+  bot.callbackQuery(/^act:(yes|no):(\w+)$/, need("admin"), async (ctx) => {
     const action = pendingActions.get(ctx.match[2]!);
     pendingActions.delete(ctx.match[2]!);
     await ctx.editMessageReplyMarkup({ reply_markup: { inline_keyboard: [] } });
@@ -206,11 +218,13 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
 
   // ── Messages libres ─────────────────────────────────────────────────────────
   bot.on("message:text", async (ctx) => {
-    const editing = pendingEdit.get(chatId);
-    if (editing) {
-      pendingEdit.delete(chatId);
+    const editing = pendingEdit.get(ctx.from.id);
+    if (editing && access.can(ctx.from.id, "drafts")) {
+      pendingEdit.delete(ctx.from.id);
       return rewriteDraft(ctx, editing, ctx.message.text);
     }
+    // La discussion libre peut tout déclencher (avec confirmation) : réservée à l'admin
+    if (!access.can(ctx.from.id, "admin")) return;
     await ctx.replyWithChatAction("typing");
     try {
       const { data } = await app.ai({ system: chatSystem, model: app.config.WRITING_MODEL, prompt: `${await chatContext()}\n\nMessage de Jérémy : ${ctx.message.text}`, schema: chatSchema });

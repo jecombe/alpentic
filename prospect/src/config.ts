@@ -17,6 +17,12 @@ const schema = z.object({
   TELEGRAM_BOT_TOKEN: z.string().min(10),
   // Seul ce chat peut parler à l'agent (ton compte). /start t'affiche l'id si besoin.
   TELEGRAM_CHAT_ID: z.coerce.number().int(),
+  // Dans un groupe : ton identifiant à toi, seul à pouvoir agir (par défaut, TELEGRAM_CHAT_ID,
+  // qui est aussi ton identifiant en conversation privée).
+  TELEGRAM_ADMIN_ID: z.coerce.number().int().optional(),
+  // Droits donnés à d'autres membres : « 123456789:stats+run, 987654321:drafts »
+  // (stats, run, drafts, opportunities, admin ; voir src/bot/access.ts). Sans droit : lecture seule.
+  TELEGRAM_USERS: z.string().default(""),
 
   // Claude Code sur l'abonnement : jeton créé avec `claude setup-token`
   CLAUDE_BIN: z.string().default("claude"),
