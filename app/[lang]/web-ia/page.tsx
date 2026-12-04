@@ -44,6 +44,9 @@ const fr = {
     text: "Rapide, soigné, facile à mettre à jour. Vous commandez en ligne, réglez un acompte, testez le site sur son aperçu et ne payez le solde que quand il vous plaît.",
     cta: "Commander mon site",
     care: "Après la mise en ligne, pour chaque site :",
+    seoTitle: "Référencement",
+    seoBase: "De base, sur toutes les offres : titres et descriptions travaillés pour Google, plan du site, fiche entreprise lisible par les moteurs de recherche.",
+    seoAdvanced: "Poussé, sur le site vitrine et le sur mesure : en plus, des pages pensées pour votre ville et votre métier, votre fiche Google Business créée ou reprise, l'inscription et le suivi dans Google Search Console.",
   },
   pricesNote: "Tarifs HT, ajustés après un premier échange.",
   cases: {
@@ -96,6 +99,9 @@ const en: typeof fr = {
     text: "Fast, polished, easy to update. Order online, pay a deposit, test the website on its preview and only pay the balance once you love it.",
     cta: "Order my website",
     care: "Once live, for every website:",
+    seoTitle: "SEO",
+    seoBase: "Basic, on every offer: titles and descriptions written for Google, a sitemap, and business details search engines can read.",
+    seoAdvanced: "Advanced, on the business website and custom build: on top of that, pages written for your town and trade, your Google Business profile set up or taken over, and Google Search Console set up and monitored.",
   },
   pricesNote: "Prices exclude VAT and are adjusted after a first conversation.",
   cases: {
@@ -223,6 +229,12 @@ export default async function WebIA({ params }: PageProps<"/[lang]/web-ia">) {
             </div>
             <div className="mt-14">
               <PriceList offers={webOffers} />
+              {/* Ce que couvrent les deux niveaux de référencement */}
+              <div className="mt-6 grid gap-4 rounded-[6px] border border-rule px-5 py-4 text-[0.95rem] sm:grid-cols-[auto_1fr_1fr] sm:gap-x-8">
+                <p className="t-label text-muted sm:pt-0.5">{t.web.seoTitle}</p>
+                <p>{t.web.seoBase}</p>
+                <p>{t.web.seoAdvanced}</p>
+              </div>
               {/* Le suivi n'est pas un quatrième choix : il accompagne chaque site après la mise en ligne */}
               <p className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-[6px] bg-chalk px-5 py-4 text-[0.97rem]">
                 <span className="font-medium">

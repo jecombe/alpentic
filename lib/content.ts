@@ -14,20 +14,20 @@ export const webOffers: Offer[] = [
     name: "Page de lancement",
     price: "490 €",
     pitch: "Une page sur mesure, en ligne en 7 jours. Pour lancer une activité, un projet ou un événement.",
-    includes: ["Une page sur mesure", "Formulaire de contact", "Adaptée au mobile", "Commandé en ligne, en ligne en 7 jours"],
+    includes: ["Une page sur mesure", "Formulaire de contact", "Adaptée au mobile", "Référencement de base inclus", "Commandé en ligne, en ligne en 7 jours"],
   },
   {
     name: "Site vitrine",
     price: "990 €",
     pitch: "Le site complet d'une entreprise locale, facile à mettre à jour.",
-    includes: ["Jusqu'à 5 pages", "Référencement local et fiche Google", "Version anglaise en option", "Prise en main pour le modifier vous-même"],
+    includes: ["Jusqu'à 5 pages", "Référencement poussé : local, fiche Google, Search Console", "Version anglaise en option", "Prise en main pour le modifier vous-même"],
     tag: "Le plus demandé",
   },
   {
     name: "Sur mesure",
     price: "2 500 €+",
     pitch: "Quand le site doit travailler : réserver, vendre, gérer.",
-    includes: ["Réservation ou paiement en ligne", "Boutique", "Espace client", "Connexion à vos outils", "En option : automatisation IA"],
+    includes: ["Réservation ou paiement en ligne", "Boutique", "Espace client", "Connexion à vos outils", "Référencement poussé inclus", "En option : automatisation IA"],
   },
 ];
 
@@ -172,20 +172,20 @@ const webOffersEn: Offer[] = [
     name: "Launch page",
     price: "€490",
     pitch: "One custom page, live in 7 days. To launch a business, a project or an event.",
-    includes: ["One custom page", "Contact form", "Mobile-ready", "Ordered online, live in 7 days"],
+    includes: ["One custom page", "Contact form", "Mobile-ready", "Basic SEO included", "Ordered online, live in 7 days"],
   },
   {
     name: "Business website",
     price: "€990",
     pitch: "A complete website for a local business, easy to update yourself.",
-    includes: ["Up to 5 pages", "Local SEO and Google Business profile", "French version as an option", "Training so you can edit it yourself"],
+    includes: ["Up to 5 pages", "Advanced SEO: local, Google Business profile, Search Console", "French version as an option", "Training so you can edit it yourself"],
     tag: "Most requested",
   },
   {
     name: "Custom build",
     price: "€2,500+",
     pitch: "When the website has to work: bookings, sales, management.",
-    includes: ["Online booking or payment", "Online shop", "Customer area", "Connected to your tools", "Optional: AI automation"],
+    includes: ["Online booking or payment", "Online shop", "Customer area", "Connected to your tools", "Advanced SEO included", "Optional: AI automation"],
   },
 ];
 

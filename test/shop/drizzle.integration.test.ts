@@ -56,6 +56,10 @@ describe("adaptateurs Drizzle (PostgreSQL)", { skip: !url && "TEST_DATABASE_URL 
     assert.deepEqual(offers[1]!.includesEn.length, 4);
     assert.equal(offers[2]!.quoteOnly, true);
     assert.deepEqual([offers[2]!.optionsFr, offers[2]!.optionsEn], [["Automatisation IA"], ["AI automation"]]);
+    // Référencement : de base sur la page de lancement, poussé sur les deux autres
+    assert.ok(offers[0]!.includesFr.includes("Référencement de base inclus"));
+    assert.ok(offers[1]!.includesFr.some((l) => l.startsWith("Référencement poussé")));
+    assert.ok(offers[2]!.includesEn.includes("Advanced SEO included"));
     assert.deepEqual(await deps.repos.settings.get(), { depositPct: 30, vatRate: 0, previewDomain: "apercu.alpentic.com", ordersOpen: true });
   });
 
