@@ -14,6 +14,7 @@ export function ActionForm({
   className = "",
   confirm,
   tone = "ink",
+  resetOnSuccess = false,
 }: {
   action: FormAction;
   children?: React.ReactNode;
@@ -21,6 +22,8 @@ export function ActionForm({
   className?: string;
   confirm?: string;
   tone?: "ink" | "signal" | "ghost";
+  // Vide les champs après un envoi réussi (messages)
+  resetOnSuccess?: boolean;
 }) {
   const [state, run, pending] = useActionState(action, {});
   const ref = useRef<HTMLFormElement>(null);
@@ -29,6 +32,7 @@ export function ActionForm({
     const form = ref.current;
     if (!form) return;
     form.querySelectorAll("[aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
+    if (resetOnSuccess && state.ok) form.reset();
     if (state.field) {
       const el = form.elements.namedItem(state.field);
       if (el instanceof HTMLElement) {
@@ -36,7 +40,7 @@ export function ActionForm({
         el.focus();
       }
     }
-  }, [state]);
+  }, [state, resetOnSuccess]);
 
   return (
     <form

@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import * as auth from "@/shop/application/auth";
 import * as orders from "@/shop/application/orders";
 import { updateProfile } from "@/shop/application/profile";
+import { sendClientMessage } from "@/shop/application/messages";
+import { revalidatePath } from "next/cache";
 import { shop } from "@/shop/container";
 import type { DomainMode } from "@/shop/domain/order";
 import { attempt, str } from "@/lib/shop-actions";
@@ -103,6 +105,11 @@ export async function placeOrderAction(l: Locale, offerSlug: string, _: FormStat
       waiveWithdrawal: fd.get("waiveWithdrawal") === "on",
       options: fd.getAll("option").map(Number),
     });
+    // Numéro donné à la commande : enregistré dans le profil pour pouvoir rappeler le client
+    const phone = str(fd, "phone").trim();
+    if (phone && phone !== user.phone) {
+      await updateProfile(d, user, { name: user.name, kind: user.kind, company: user.company, siret: user.siret, vatNumber: user.vatNumber, phone, address: user.address, locale: user.locale });
+    }
     if (order.status !== "pending_deposit") return { order, pay: null };
     // Si Stripe est indisponible, la commande existe quand même : le client paiera depuis son espace
     const pay = await orders.startPayment(d, user, order.id).catch((e) => {
@@ -125,4 +132,12 @@ export async function cancelOrderAction(l: Locale, orderId: string, _: FormState
   const r = await attempt(l, async () => orders.cancelByClient(await shop(), auth.requireUser(await getUser()), orderId));
   if (!r.ok) return r.state;
   redirect(lp(l, `/compte/commandes/${orderId}`));
+}
+
+// Le client ajoute une information à sa commande
+export async function orderMessageAction(l: Locale, orderId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const r = await attempt(l, async () => sendClientMessage(await shop(), auth.requireUser(await getUser()), orderId, str(fd, "body")));
+  if (!r.ok) return r.state;
+  revalidatePath(lp(l, `/compte/commandes/${orderId}`));
+  return { ok: shopText(l).order.talkSent, at: Date.now() };
 }

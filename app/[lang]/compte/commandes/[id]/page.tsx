@@ -7,7 +7,10 @@ import { amountDue, amounts, clientCanCancel, workCanStartOn } from "@/shop/doma
 import { AccountHeader, Notice } from "@/components/shop/account-header";
 import { ActionForm } from "@/components/shop/form";
 import { StatusPill, Steps } from "@/components/shop/order-bits";
-import { cancelOrderAction, payAction } from "../../actions";
+import { cancelOrderAction, orderMessageAction, payAction } from "../../actions";
+import { TextArea } from "@/components/shop/fields";
+import { MessageThread } from "@/components/shop/message-thread";
+import { EMAIL } from "@/lib/content";
 import { pageDeps, requirePageUser } from "@/lib/shop-session";
 import { paymentStatusLabel, shopText } from "@/lib/shop-i18n";
 import { isLocale, lp } from "@/lib/i18n";
@@ -26,7 +29,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
     if (isShopError(e)) notFound();
     throw e;
   });
-  const { order, payments } = data;
+  const { order, payments, messages } = data;
   const a = amounts(order);
   const due = amountDue(order);
   const paiement = (await searchParams).paiement;
@@ -163,6 +166,26 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
           )}
         </aside>
       </div>
+
+      {/* Échanges : le client complète son projet, Jérémy pose ses questions */}
+      <section id="echanges" className="mt-16 grid gap-x-[var(--gutter)] gap-y-8 border-t border-rule pt-8 md:grid-cols-12">
+        <div className="md:col-span-5">
+          <h2 className="t-h3">{o.talkTitle}</h2>
+          <p className="mt-4 text-[0.97rem] text-muted">{o.talkIntro}</p>
+          <p className="mt-4 text-[0.95rem]">
+            {o.talkDirect}{" "}
+            <a href={`mailto:${EMAIL}?subject=${encodeURIComponent(`${order.number} · ${order.projectName}`)}`} className="link-u">
+              {EMAIL}
+            </a>
+          </p>
+        </div>
+        <div className="md:col-span-7">
+          <MessageThread messages={messages} self="client" locale={l} labels={{ client: o.talkYou, admin: o.talkMe, empty: o.talkEmpty }} />
+          <ActionForm action={orderMessageAction.bind(null, l, order.id)} submit={o.talkSend} className="mt-6" resetOnSuccess>
+            <TextArea label="" name="body" placeholder={o.talkPlaceholder} maxLength={4000} required className="[&_textarea]:min-h-24" />
+          </ActionForm>
+        </div>
+      </section>
 
       <p className="mt-14">
         <Link href={lp(l, "/compte")} className="link-u">

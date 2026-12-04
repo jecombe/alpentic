@@ -12,6 +12,7 @@ import * as auth from "../../shop/application/auth.ts";
 import * as orders from "../../shop/application/orders.ts";
 import * as admin from "../../shop/application/admin.ts";
 import { handlePaymentEvent } from "../../shop/application/payments.ts";
+import { sendAdminMessage, sendClientMessage } from "../../shop/application/messages.ts";
 import { FakeClock, FakeGateway, FakeLimiter, FakeMailer, testConfig } from "../../shop/testing/memory.ts";
 import type { Deps } from "../../shop/ports/index.ts";
 
@@ -93,7 +94,11 @@ describe("adaptateurs Drizzle (PostgreSQL)", { skip: !url && "TEST_DATABASE_URL 
     assert.deepEqual(payments.map((p) => [p.kind, p.status]), [["deposit", "paid"], ["balance", "paid"]]);
     const jobs = await db.execute<{ kind: string }>(sql`SELECT kind FROM shop.jobs ORDER BY id`);
     assert.deepEqual(jobs.map((j) => j.kind), ["instance.create", "instance.go_live"]);
+    await sendClientMessage(deps, me, order.id, "Voici nos horaires.");
+    await sendAdminMessage(deps, adminUser, order.id, "Merci, c'est noté.");
     const detail = await admin.orderDetail(deps, adminUser, order.id);
+    assert.deepEqual(detail.messages.map((m) => m.author), ["client", "admin"]);
+    assert.equal(detail.order.customer.phone, null);
     assert.ok(detail.audit.some((a) => a.action === "order.delivered"));
     assert.equal(detail.order.customer.company, "Chalet SAS");
     assert.equal((await admin.listCustomers(deps, adminUser)).find((u) => u.email === "jo@chalet.fr")!.orderCount, 1);

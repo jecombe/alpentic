@@ -12,6 +12,7 @@ import {
   type Order,
   type OrderRequest,
 } from "../domain/order.ts";
+import type { OrderMessage } from "../domain/message.ts";
 import type { Payment } from "../domain/payment.ts";
 import type { User } from "../domain/user.ts";
 import type { Deps } from "../ports/index.ts";
@@ -100,9 +101,10 @@ export async function myOrders(d: Deps, user: User): Promise<Order[]> {
   return d.repos.orders.listByUser(user.id);
 }
 
-export async function myOrder(d: Deps, user: User, orderId: string): Promise<{ order: Order; payments: Payment[] }> {
+export async function myOrder(d: Deps, user: User, orderId: string): Promise<{ order: Order; payments: Payment[]; messages: OrderMessage[] }> {
   const order = await ownOrder(d, user, orderId);
-  return { order, payments: await d.repos.payments.listByOrder(order.id) };
+  const [payments, messages] = await Promise.all([d.repos.payments.listByOrder(order.id), d.repos.messages.forOrder(order.id)]);
+  return { order, payments, messages };
 }
 
 // Ouvre (ou rouvre) la page de paiement de l'étape en cours : acompte ou solde

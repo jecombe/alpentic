@@ -1,5 +1,6 @@
 // Ports : ce dont les cas d'usage ont besoin, sans dire comment c'est fait.
 // Implémentations réelles dans shop/adapters, faux en mémoire dans shop/testing.
+import type { MessageAuthor, OrderMessage } from "../domain/message.ts";
 import type { Offer, OfferInput } from "../domain/offer.ts";
 import type { DomainMode, Order, OrderStatus, PaymentKind } from "../domain/order.ts";
 import type { Payment, PaymentEvent, PaymentStatus } from "../domain/payment.ts";
@@ -48,7 +49,7 @@ export interface OfferRepository {
 
 export type NewOrder = Omit<Order, "id" | "createdAt" | "updatedAt" | "deliveredAt" | "completedAt" | "cancelledAt" | "previewUrl" | "adminNote">;
 export type OrderPatch = Partial<Pick<Order, "status" | "priceCents" | "depositPct" | "previewUrl" | "adminNote" | "deliveredAt" | "completedAt" | "cancelledAt" | "domainMode" | "domain">>;
-export type OrderWithCustomer = Order & { customer: Pick<User, "id" | "email" | "name" | "kind" | "company" | "locale"> };
+export type OrderWithCustomer = Order & { customer: Pick<User, "id" | "email" | "name" | "kind" | "company" | "phone" | "locale"> };
 
 export interface OrderRepository {
   nextSequence(): Promise<number>;
@@ -70,6 +71,11 @@ export interface PaymentRepository {
   // Dernier paiement en attente pour cette étape (pour réutiliser une page de paiement encore ouverte)
   openFor(orderId: string, kind: PaymentKind): Promise<Payment | null>;
   update(id: string, patch: Partial<Pick<Payment, "status" | "providerPaymentId" | "providerInvoiceId" | "paidAt">>): Promise<void>;
+}
+
+export interface MessageRepository {
+  add(orderId: string, author: MessageAuthor, body: string): Promise<OrderMessage>;
+  forOrder(orderId: string): Promise<OrderMessage[]>;
 }
 
 export interface SettingsRepository {
@@ -102,6 +108,7 @@ export type Repos = {
   offers: OfferRepository;
   orders: OrderRepository;
   payments: PaymentRepository;
+  messages: MessageRepository;
   settings: SettingsRepository;
   jobs: JobQueue;
   audit: AuditLog;

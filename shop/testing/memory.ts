@@ -3,6 +3,7 @@
 import { DEFAULT_SETTINGS, type Settings } from "../domain/settings.ts";
 import type { Offer } from "../domain/offer.ts";
 import type { Order } from "../domain/order.ts";
+import type { OrderMessage } from "../domain/message.ts";
 import type { Payment } from "../domain/payment.ts";
 import type { User } from "../domain/user.ts";
 import type {
@@ -29,6 +30,7 @@ type State = {
   offers: Offer[];
   orders: Order[];
   payments: Payment[];
+  messages: OrderMessage[];
   settings: Settings;
   jobs: { kind: JobKind; orderId: string | null; payload: Record<string, unknown> }[];
   audit: (AuditEntry & { at: Date })[];
@@ -44,6 +46,7 @@ const emptyState = (): State => ({
   offers: [],
   orders: [],
   payments: [],
+  messages: [],
   settings: { ...DEFAULT_SETTINGS },
   jobs: [],
   audit: [],
@@ -160,7 +163,7 @@ export function memoryRepos(clock: Clock): { repos: Repos; state: State; tx: Dep
         const o = s.orders.find((x) => x.id === oid);
         if (!o) return null;
         const u = s.users.find((x) => x.id === o.userId)!;
-        return structuredClone({ ...o, customer: { id: u.id, email: u.email, name: u.name, kind: u.kind, company: u.company, locale: u.locale } });
+        return structuredClone({ ...o, customer: { id: u.id, email: u.email, name: u.name, kind: u.kind, company: u.company, phone: u.phone, locale: u.locale } });
       },
       async listByUser(userId) {
         return structuredClone(s.orders.filter((o) => o.userId === userId).reverse());
@@ -194,6 +197,16 @@ export function memoryRepos(clock: Clock): { repos: Repos; state: State; tx: Dep
       },
       async update(pid, patch) {
         Object.assign(s.payments.find((p) => p.id === pid)!, patch);
+      },
+    },
+    messages: {
+      async add(orderId, author, body) {
+        const m: OrderMessage = { id: id(), orderId, author, body, createdAt: clock.now() };
+        s.messages.push(m);
+        return structuredClone(m);
+      },
+      async forOrder(orderId) {
+        return structuredClone(s.messages.filter((m) => m.orderId === orderId));
       },
     },
     settings: {

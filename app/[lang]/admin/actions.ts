@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import * as admin from "@/shop/application/admin";
+import { sendAdminMessage } from "@/shop/application/messages";
 import { shop } from "@/shop/container";
 import { parseEur } from "@/shop/domain/money";
 import type { OfferInput } from "@/shop/domain/offer";
@@ -82,4 +83,8 @@ export async function settingsAction(_: FormState, fd: FormData) {
     "Réglages enregistrés. Ils s'appliquent aux nouvelles commandes.",
     "/admin/reglages",
   );
+}
+
+export async function adminMessageAction(id: string, _: FormState, fd: FormData) {
+  return run((d, me) => sendAdminMessage(d, me, id, str(fd, "body")), "Message envoyé au client par e-mail.", `/admin/commandes/${id}`);
 }

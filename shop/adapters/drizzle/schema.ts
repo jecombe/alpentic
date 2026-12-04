@@ -158,6 +158,19 @@ export const payments = shop.table(
   ],
 );
 
+// Échanges sur une commande, entre le client et Jérémy
+export const orderMessages = shop.table(
+  "order_messages",
+  {
+    id: id(),
+    orderId: ref("order_id").notNull().references(() => orders.id),
+    author: text({ enum: ["client", "admin"] }).notNull(),
+    body: text().notNull(),
+    createdAt: created(),
+  },
+  (t) => [index("order_messages_order").on(t.orderId, t.createdAt)],
+);
+
 export const stripeEvents = shop.table("processed_events", {
   id: text().primaryKey(),
   receivedAt: ts("received_at").notNull().defaultNow(),

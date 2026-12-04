@@ -19,8 +19,8 @@ export async function orderDetail(d: Deps, me: User | null, id: string) {
   requireAdmin(me);
   const order = await d.repos.orders.withCustomer(id);
   if (!order) throw new ShopError("not_found");
-  const [payments, audit] = await Promise.all([d.repos.payments.listByOrder(id), d.repos.audit.forOrder(id)]);
-  return { order, payments, audit };
+  const [payments, audit, messages] = await Promise.all([d.repos.payments.listByOrder(id), d.repos.audit.forOrder(id), d.repos.messages.forOrder(id)]);
+  return { order, payments, audit, messages };
 }
 
 async function load(d: Deps, id: string) {

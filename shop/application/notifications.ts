@@ -50,6 +50,13 @@ export function cancelledMail(to: string, name: string, o: Order, l: Locale): Ma
     : { to, subject: `Commande annulée · ${o.number}`, text: `Bonjour ${name},\n\nLa commande ${o.number} (« ${pname(o)} ») est annulée. Répondez à cet e-mail pour toute question.${SIGN.fr}` };
 }
 
+// Jérémy écrit au client à propos de sa commande
+export function adminMessageMail(to: string, name: string, o: Order, body: string, link: string, l: Locale): Mail {
+  return l === "en"
+    ? { to, subject: `About your project · ${o.number}`, text: `Hello ${name},\n\n${body}\n\nYou can reply to this email, or add information from your account:\n${link}${SIGN.en}` }
+    : { to, subject: `À propos de votre projet · ${o.number}`, text: `Bonjour ${name},\n\n${body}\n\nVous pouvez répondre directement à cet e-mail, ou ajouter des informations depuis votre espace :\n${link}${SIGN.fr}` };
+}
+
 // Pour Jérémy
 export function adminMail(to: string, subject: string, lines: string[], link: string): Mail {
   return { to, subject: `[Alpentic] ${subject}`, text: `${lines.join("\n")}\n\n${link}` };

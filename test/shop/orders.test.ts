@@ -4,6 +4,7 @@ import * as auth from "../../shop/application/auth.ts";
 import * as orders from "../../shop/application/orders.ts";
 import * as admin from "../../shop/application/admin.ts";
 import { handlePaymentEvent } from "../../shop/application/payments.ts";
+import { sendAdminMessage, sendClientMessage } from "../../shop/application/messages.ts";
 import type { OfferInput } from "../../shop/domain/offer.ts";
 import type { PaymentEvent } from "../../shop/domain/payment.ts";
 import { testDeps } from "../../shop/testing/memory.ts";
@@ -176,6 +177,45 @@ describe("options", () => {
     assert.match(t.mailer.to("jeremy@alpentic.test")[0]!.text, /Options : Automatisation IA/);
     const sans = await orders.placeOrder(t.deps, t.client, "site-vitrine", { ...request, options: [0] });
     assert.deepEqual(sans.options, [], "une offre sans option n'en garde aucune");
+  });
+});
+
+describe("échanges sur une commande", () => {
+  it("le client complète son projet : message gardé sur la commande, Jérémy prévenu et peut répondre directement", async () => {
+    const t = await setup();
+    const o = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    t.mailer.sent.length = 0;
+    await sendClientMessage(t.deps, t.client, o.id, "  Voici notre logo et nos horaires d'été.  ");
+    const toAdmin = t.mailer.to("jeremy@alpentic.test")[0]!;
+    assert.match(toAdmin.subject, /Message de Jo · AL-2026-0001/);
+    assert.match(toAdmin.text, /notre logo/);
+    assert.equal(toAdmin.replyTo, "jo@chalet.fr", "Jérémy répond d'un clic au client");
+    const { messages } = await orders.myOrder(t.deps, t.client, o.id);
+    assert.deepEqual(messages.map((m) => [m.author, m.body]), [["client", "Voici notre logo et nos horaires d'été."]]);
+  });
+
+  it("Jérémy écrit au client : e-mail dans sa langue, message visible dans son espace", async () => {
+    const t = await setup();
+    const o = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    await sendAdminMessage(t.deps, t.me, o.id, "Pouvez-vous m'envoyer vos photos ?");
+    const mail = t.mailer.to("jo@chalet.fr").at(-1)!;
+    assert.match(mail.subject, /À propos de votre projet · AL-2026-0001/);
+    assert.match(mail.text, /vos photos/);
+    assert.match(mail.text, /\/compte\/commandes\//);
+    assert.equal(mail.replyTo, "jeremy@alpentic.test");
+    const detail = await admin.orderDetail(t.deps, t.me, o.id);
+    assert.equal(detail.messages[0]!.author, "admin");
+  });
+
+  it("refuse un message vide, trop long, ou sur la commande d'un autre ; l'admin seul répond", async () => {
+    const t = await setup();
+    const o = await orders.placeOrder(t.deps, t.client, "site-vitrine", request);
+    await assert.rejects(sendClientMessage(t.deps, t.client, o.id, "   "), code("message_empty"));
+    await assert.rejects(sendClientMessage(t.deps, t.client, o.id, "x".repeat(4001)), code("message_too_long"));
+    const other = (await auth.signup(t.deps, { email: "autre@x.fr", password: "motdepasse-solide", name: "Autre", kind: "particulier", locale: "fr" })).user;
+    await assert.rejects(sendClientMessage(t.deps, other, o.id, "Bonjour"), code("not_found"));
+    await assert.rejects(sendAdminMessage(t.deps, t.client, o.id, "Bonjour"), code("forbidden"));
+    assert.equal(t.mem.state.messages.length, 0);
   });
 });
 

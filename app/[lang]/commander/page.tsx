@@ -122,6 +122,8 @@ async function Content({ l, searchParams }: { l: Locale; searchParams: PageProps
                   </div>
                   <Field label={p.domain} name="domain" placeholder={p.domainPlaceholder} autoCapitalize="none" className="mt-4 [form:has(input[value=later]:checked)_&]:hidden" />
                 </fieldset>
+                <Field label={p.phone} name="phone" type="tel" autoComplete="tel" defaultValue={user.phone ?? ""} />
+                <p className="rounded-[6px] bg-paper-2 px-4 py-3 text-[0.95rem]">{p.contactNote}</p>
                 <div className="space-y-3 border-t border-rule pt-5">
                   {user.kind === "particulier" && (
                     <Check name="waiveWithdrawal">

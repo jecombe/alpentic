@@ -25,8 +25,8 @@ const toOrder = (r: OrderRow): Order => ({ ...r, id: String(r.id), userId: Strin
 type PaymentRow = typeof t.payments.$inferSelect;
 const toPayment = (r: PaymentRow): Payment => ({ ...r, id: String(r.id), orderId: String(r.orderId) });
 
-const customerCols = { id: t.users.id, email: t.users.email, name: t.users.name, kind: t.users.kind, company: t.users.company, locale: t.users.locale };
-const toWithCustomer = (r: { o: OrderRow; c: { id: number; email: string; name: string; kind: "pro" | "particulier"; company: string | null; locale: "fr" | "en" } }): OrderWithCustomer => ({
+const customerCols = { id: t.users.id, email: t.users.email, name: t.users.name, kind: t.users.kind, company: t.users.company, phone: t.users.phone, locale: t.users.locale };
+const toWithCustomer = (r: { o: OrderRow; c: { id: number; email: string; name: string; kind: "pro" | "particulier"; company: string | null; phone: string | null; locale: "fr" | "en" } }): OrderWithCustomer => ({
   ...toOrder(r.o),
   customer: { ...r.c, id: String(r.c.id) },
 });
@@ -227,6 +227,19 @@ export function drizzleRepos(db: Executor): Repos {
       },
       async update(id, patch) {
         await db.update(t.payments).set(patch).where(eq(t.payments.id, Number(id)));
+      },
+    },
+
+    messages: {
+      async add(orderId, author, body) {
+        const [row] = await db.insert(t.orderMessages).values({ orderId: Number(orderId), author, body }).returning();
+        return { ...row!, id: String(row!.id), orderId: String(row!.orderId) };
+      },
+      async forOrder(orderId) {
+        const n = num(orderId);
+        if (n === null) return [];
+        const rows = await db.select().from(t.orderMessages).where(eq(t.orderMessages.orderId, n)).orderBy(asc(t.orderMessages.createdAt), asc(t.orderMessages.id));
+        return rows.map((r) => ({ ...r, id: String(r.id), orderId: String(r.orderId) }));
       },
     },
 

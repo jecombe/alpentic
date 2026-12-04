@@ -34,6 +34,8 @@ const errorsFr: Record<ErrorCode, string> = {
   invalid_slug: "Identifiant invalide ou déjà utilisé (minuscules, chiffres et tirets).",
   offer_name_required: "Indiquez le nom de l'offre.",
   payment_unavailable: "Le paiement en ligne n'est pas encore ouvert. Écrivez-moi à contact@alpentic.com.",
+  message_empty: "Écrivez votre message.",
+  message_too_long: "Message trop long (4 000 caractères au plus).",
 };
 
 const errorsEn: Record<ErrorCode, string> = {
@@ -65,6 +67,8 @@ const errorsEn: Record<ErrorCode, string> = {
   invalid_slug: "Invalid or already used identifier.",
   offer_name_required: "Enter the offer name.",
   payment_unavailable: "Online payment isn't open yet. Email me at contact@alpentic.com.",
+  message_empty: "Please write your message.",
+  message_too_long: "Message too long (4,000 characters max).",
 };
 
 export const errorMessage = (code: ErrorCode, l: Locale) => (l === "en" ? errorsEn : errorsFr)[code];
@@ -177,6 +181,15 @@ const fr = {
     ttc: "TTC",
     back: "Toutes mes commandes",
     steps: ["Commande", "Acompte", "Production", "Livraison", "Solde"],
+    talkTitle: "Échanges",
+    talkIntro: "Une info, un logo, des photos à ajouter ? Écrivez-moi ici à tout moment : je reçois votre message et je vous réponds par e-mail. De mon côté, je vous contacte si j'ai besoin de précisions sur le projet.",
+    talkEmpty: "Pas encore de message.",
+    talkYou: "Vous",
+    talkMe: "Jérémy, Alpentic",
+    talkPlaceholder: "Votre message…",
+    talkSend: "Envoyer",
+    talkSent: "Message envoyé, merci.",
+    talkDirect: "Vous préférez l'e-mail ?",
   },
   place: {
     title: "Commander un site",
@@ -206,6 +219,8 @@ const fr = {
     submitPay: "Commander et payer l'acompte",
     submitQuote: "Envoyer la demande de devis",
     loginFirst: "Pour commander, connectez-vous ou créez un compte : il vous servira à suivre votre site.",
+    phone: "Téléphone pour vous joindre (facultatif)",
+    contactNote: "Après votre commande, je vous contacte pour préciser le projet. Vous pourrez aussi m'écrire à tout moment depuis votre espace, pour ajouter des infos, un logo ou des photos.",
     closed: "Les commandes sont fermées pour le moment.",
     howTitle: "Comment ça se passe",
   },
@@ -301,6 +316,15 @@ const en: typeof fr = {
     ttc: "incl. tax",
     back: "All my orders",
     steps: ["Order", "Deposit", "Production", "Delivery", "Balance"],
+    talkTitle: "Messages",
+    talkIntro: "Information, a logo or photos to add? Write to me here at any time: I get your message and reply by email. I'll also get in touch if I need details about the project.",
+    talkEmpty: "No messages yet.",
+    talkYou: "You",
+    talkMe: "Jérémy, Alpentic",
+    talkPlaceholder: "Your message…",
+    talkSend: "Send",
+    talkSent: "Message sent, thank you.",
+    talkDirect: "Prefer email?",
   },
   place: {
     title: "Order a website",
@@ -330,6 +354,8 @@ const en: typeof fr = {
     submitPay: "Order and pay the deposit",
     submitQuote: "Send the quote request",
     loginFirst: "To order, sign in or create an account: you'll use it to follow your website.",
+    phone: "Phone number to reach you (optional)",
+    contactNote: "After your order, I'll get in touch to clarify the project. You can also write to me at any time from your account to add information, a logo or photos.",
     closed: "Orders are closed for now.",
     howTitle: "How it works",
   },

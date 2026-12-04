@@ -7,7 +7,8 @@ import { amounts, workCanStartOn } from "@/shop/domain/order";
 import { Field, TextArea } from "@/components/shop/fields";
 import { ActionForm } from "@/components/shop/form";
 import { StatusPill, Steps } from "@/components/shop/order-bits";
-import { cancelAction, deliverAction, noteAction, reopenAction, setPriceAction } from "../../actions";
+import { adminMessageAction, cancelAction, deliverAction, noteAction, reopenAction, setPriceAction } from "../../actions";
+import { MessageThread } from "@/components/shop/message-thread";
 import { pageDeps, requirePageAdmin } from "@/lib/shop-session";
 import { paymentStatusLabel, shopText } from "@/lib/shop-i18n";
 
@@ -24,6 +25,8 @@ const ACTIONS: Record<string, string> = {
   "payment.expired": "Page de paiement expirée",
   "payment.amount_mismatch": "⚠ Montant inattendu",
   "payment.unexpected_state": "⚠ Paiement sur une commande close",
+  "message.client": "Message du client",
+  "message.admin": "Message envoyé au client",
 };
 
 // Page propre à chaque commande, toujours rendue à la requête (session + identifiant)
@@ -35,7 +38,7 @@ export default async function AdminOrder({ params }: PageProps<"/[lang]/admin/co
     if (isShopError(e) && e.code === "not_found") notFound();
     throw e;
   });
-  const { order: o, payments, audit } = data;
+  const { order: o, payments, audit, messages } = data;
   const a = amounts(o);
   const date = (d: Date) => d.toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" });
   const startOn = workCanStartOn(o, o.customer.kind);
@@ -97,6 +100,17 @@ export default async function AdminOrder({ params }: PageProps<"/[lang]/admin/co
             </section>
           )}
 
+          {/* Échanges avec le client : il reçoit chaque message par e-mail et peut répondre */}
+          <section>
+            <h2 className="t-label text-muted">Échanges avec le client</h2>
+            <div className="mt-3">
+              <MessageThread messages={messages} self="admin" locale="fr" labels={{ client: o.customer.name, admin: "Vous", empty: "Pas encore de message." }} />
+            </div>
+            <ActionForm action={adminMessageAction.bind(null, o.id)} submit="Envoyer au client" className="mt-4" resetOnSuccess>
+              <TextArea label="" name="body" placeholder="Une question sur le projet, une info à demander…" maxLength={4000} required className="[&_textarea]:min-h-24" />
+            </ActionForm>
+          </section>
+
           <section>
             <h2 className="t-label text-muted">Note interne</h2>
             <ActionForm action={noteAction.bind(null, o.id)} submit="Enregistrer la note" tone="ghost" className="mt-2">
@@ -134,9 +148,17 @@ export default async function AdminOrder({ params }: PageProps<"/[lang]/admin/co
                 {o.customer.name}
                 {o.customer.company && ` · ${o.customer.company}`}
                 <br />
-                <a href={`mailto:${o.customer.email}`} className="link-u">
+                <a href={`mailto:${o.customer.email}?subject=${encodeURIComponent(`${o.number} · ${o.projectName}`)}`} className="link-u">
                   {o.customer.email}
                 </a>
+                {o.customer.phone && (
+                  <>
+                    <br />
+                    <a href={`tel:${o.customer.phone.replace(/\s/g, "")}`} className="link-u">
+                      {o.customer.phone}
+                    </a>
+                  </>
+                )}
                 <span className="block text-[0.85rem] text-muted">
                   {o.customer.kind === "pro" ? "Professionnel" : "Particulier"} · e-mails en {o.customer.locale === "en" ? "anglais" : "français"}
                 </span>
