@@ -6,15 +6,16 @@ import { Fragment, useCallback, useEffect, useEffectEvent, useMemo, useRef, useS
 import { EMAIL } from "@/lib/content";
 import { emptyProfile, LIMITS, profileToText, questionsFor, type Profile } from "@/lib/diagnostic";
 import type { Locale } from "@/lib/i18n";
+import { DrTrace, type Mood } from "@/components/consultation/dr-trace";
 
 type Line = { id: string; role: "bot" | "user"; text: string };
 
 const T = {
   fr: {
     kickoff: "Voici ma situation. Que me proposez-vous ?",
-    typing: "L'assistant écrit",
+    typing: "Dr Trace examine",
     error: "Une erreur est survenue.",
-    mailSubject: "Demande de devis · diagnostic IA",
+    mailSubject: "Demande de devis · bilan Alpentic",
     mailBody: (name: string, company: string, phone: string) => `Bonjour Jérémy,\n\nJe souhaite recevoir un devis gratuit.\n\nNom : ${name}\nEntreprise : ${company || "—"}\nTéléphone : ${phone || "—"}`,
     quoteCta: "Recevoir mon devis gratuit ↗",
     quoteNote: "Appel découverte offert · sans engagement",
@@ -26,10 +27,18 @@ const T = {
     sending: "Envoi…",
     send: "Envoyer ma demande",
     attached: "Votre diagnostic est joint à la demande.",
-    header: "Assistant Alpentic, diagnostic",
+    header: "Dr Trace",
+    headerSub: "Consultation gratuite · Alpentic",
+    steps: ["Motif", "Examen", "Diagnostic", "Ordonnance"],
+    close: "Fermer la consultation",
+    rx: "Ordonnance",
+    patient: "Patient",
+    date: "Le",
+    signed: "Dr Trace, pour Jérémy · Alpentic",
+    stamp: ["Bilan", "offert"],
     restart: "Recommencer",
     confirm: (n: number) => `Valider (${n}) →`,
-    analysing: "J'analyse votre situation…",
+    analysing: "Dr Trace rédige votre ordonnance…",
     cut: "La connexion a coupé.",
     retry: "Réessayer",
     thanksMail: (n: string) => `Merci ${n} ! Votre messagerie s'est ouverte avec votre diagnostic : il ne reste qu'à envoyer. Jérémy vous répond sous 24h.`,
@@ -42,9 +51,9 @@ const T = {
   },
   en: {
     kickoff: "That's my situation. What would you suggest?",
-    typing: "The assistant is typing",
+    typing: "Dr Trace is examining",
     error: "Something went wrong.",
-    mailSubject: "Quote request · AI diagnostic",
+    mailSubject: "Quote request · Alpentic check-up",
     mailBody: (name: string, company: string, phone: string) => `Hello Jérémy,\n\nI'd like a free quote.\n\nName: ${name}\nCompany: ${company || "—"}\nPhone: ${phone || "—"}`,
     quoteCta: "Get my free quote ↗",
     quoteNote: "Free discovery call · no commitment",
@@ -56,10 +65,18 @@ const T = {
     sending: "Sending…",
     send: "Send my request",
     attached: "Your diagnostic is attached to the request.",
-    header: "Alpentic assistant, diagnostic",
+    header: "Dr Trace",
+    headerSub: "Free consultation · Alpentic",
+    steps: ["Symptoms", "Examination", "Diagnosis", "Prescription"],
+    close: "Close the consultation",
+    rx: "Prescription",
+    patient: "Patient",
+    date: "Date",
+    signed: "Dr Trace, for Jérémy · Alpentic",
+    stamp: ["Free", "check-up"],
     restart: "Start over",
     confirm: (n: number) => `Confirm (${n}) →`,
-    analysing: "Looking at your situation…",
+    analysing: "Dr Trace is writing your prescription…",
     cut: "The connection dropped.",
     retry: "Try again",
     thanksMail: (n: string) => `Thanks ${n}! Your email app opened with your diagnostic: just hit send. Jérémy replies within 24 hours.`,
@@ -157,11 +174,43 @@ function Markdown({ text, streaming }: { text: string; streaming?: boolean }) {
 
 const textOf = (m: UIMessage) => m.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
 
+// La proposition, présentée comme une ordonnance : en-tête, patient, date, signature et tampon
+function Ordonnance({ t, locale, patient, children }: { t: Dict; locale: Locale; patient: string; children: React.ReactNode }) {
+  const today = new Date().toLocaleDateString(locale === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  return (
+    <article className="relative overflow-hidden rounded-[6px] border border-rule bg-paper px-5 py-5 shadow-[0_18px_40px_-28px_rgb(10_22_48/0.45)] sm:px-7 sm:py-6">
+      <header className="flex items-start justify-between gap-4 border-b border-dashed border-rule pb-4">
+        <div>
+          <p className="font-serif text-[1.6rem] leading-none tracking-[-0.03em]">
+            <span aria-hidden className="mr-2 text-signal">℞</span>
+            {t.rx}
+          </p>
+          <p className="t-label mt-2 text-muted">
+            {t.patient} : {patient}
+          </p>
+        </div>
+        <p className="t-label text-right text-muted">
+          {t.date} {today}
+        </p>
+      </header>
+      <div className="pt-4">{children}</div>
+      <footer className="mt-6 flex items-end justify-between gap-4 border-t border-dashed border-rule pt-4">
+        <p className="font-serif text-[1.05rem] italic tracking-[-0.01em]">{t.signed}</p>
+        <span aria-hidden className="flex h-[4.25rem] w-[4.25rem] shrink-0 -rotate-12 flex-col items-center justify-center rounded-full border-2 border-double border-signal/80 text-center text-[0.62rem] font-semibold uppercase leading-[1.15] tracking-[0.12em] text-signal">
+          {t.stamp.map((w) => (
+            <span key={w}>{w}</span>
+          ))}
+        </span>
+      </footer>
+    </article>
+  );
+}
+
 function Bot({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex gap-3 sm:gap-4">
-      <span aria-hidden className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink font-serif text-[0.95rem] leading-none text-signal">
-        a
+      <span aria-hidden className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink text-chalk">
+        <DrTrace still className="h-5 w-5" />
       </span>
       <div className="min-w-0 flex-1 pt-0.5 leading-relaxed">{children}</div>
     </div>
@@ -244,7 +293,8 @@ function QuoteForm({ profile, transcript, onSent, t, locale }: { profile: Profil
 }
 
 /* ── Le chat ── */
-export default function DiagnosticChat({ locale }: { locale: Locale }) {
+// Monté à l'ouverture de la consultation : la première question arrive tout de suite
+export default function DiagnosticChat({ locale, onClose }: { locale: Locale; onClose?: () => void }) {
   const t = T[locale];
   const questions = questionsFor(locale);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -254,13 +304,13 @@ export default function DiagnosticChat({ locale }: { locale: Locale }) {
   const [profile, setProfile] = useState<Profile>(emptyProfile);
   const uid = useRef(0);
 
-  const [started, setStarted] = useState(false);
+  const started = true;
   const [lines, setLines] = useState<Line[]>([]);
   const [typed, setTyped] = useState<string>("");
   const [step, setStep] = useState(0);
   const [picked, setPicked] = useState<string[]>([]);
   const [input, setInput] = useState("");
-  const [thinking, setThinking] = useState(false);
+  const [thinking, setThinking] = useState(true);
   const [sent, setSent] = useState<{ name: string; viaMail: boolean } | null>(null);
 
   const transport = useMemo(() => new DefaultChatTransport({ api: "/api/diagnostic" }), []);
@@ -287,22 +337,14 @@ export default function DiagnosticChat({ locale }: { locale: Locale }) {
   );
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  // La conversation démarre quand le chat entre à l'écran
+  // Première question, après un court « Dr Trace examine… »
   useEffect(() => {
-    const el = rootRef.current;
-    if (!el || started) return;
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (!e.isIntersecting) return;
-        io.disconnect();
-        setStarted(true);
-        ask(0);
-      },
-      { threshold: 0.35 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [started, ask]);
+    timer.current = setTimeout(() => {
+      setThinking(false);
+      say("bot", questions[0].ask);
+    }, 900);
+    return () => clearTimeout(timer.current);
+  }, [say, questions]);
 
   // Reste collé en bas tant que le contenu grandit
   useEffect(() => {
@@ -370,24 +412,45 @@ export default function DiagnosticChat({ locale }: { locale: Locale }) {
 
   const placeholder = q ? (q.free ?? t.pick) : exhausted ? t.exhausted : t.followUp;
 
+  // Humeur de Dr Trace et étape du dossier médical
+  const mood: Mood = thinking || busy ? "thinking" : aiDone ? "done" : "calm";
+  const firstAi = aiMessages.find((m) => m.role === "assistant");
+  const phase = firstAi ? 3 : busy || step >= questions.length ? 2 : step > 0 ? 1 : 0;
+  const patient = [profile.secteur, profile.taille].filter(Boolean).join(" · ") || "—";
+
   return (
-    <div ref={rootRef} className="flex h-[min(84svh,48rem)] flex-col overflow-hidden rounded-[6px] bg-chalk">
-      {/* En-tête */}
-      <div className="flex items-center justify-between border-b border-rule px-5 py-3.5 sm:px-6">
-        <p className="t-label flex items-center gap-2.5">
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inset-0 animate-ping rounded-full bg-signal opacity-60" />
-            <span className="relative h-2 w-2 rounded-full bg-signal" />
+    <div ref={rootRef} className="flex h-full flex-col overflow-hidden bg-chalk">
+      {/* En-tête : Dr Trace et le dossier médical */}
+      <div className="border-b border-rule bg-ink px-5 pb-4 pt-4 text-chalk sm:px-6">
+        <div className="flex items-center gap-4">
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-chalk/8 ring-1 ring-chalk/15">
+            <DrTrace mood={mood} className="h-10 w-10" label={t.header} />
           </span>
-          {t.header}
-        </p>
-        <button type="button" onClick={restart} className="t-label text-muted transition-colors hover:text-ink">
-          {t.restart}
-        </button>
+          <div className="min-w-0 flex-1">
+            <p className="font-serif text-[1.5rem] leading-none tracking-[-0.03em]">{t.header}</p>
+            <p className="t-label mt-1.5 text-glacier">{t.headerSub}</p>
+          </div>
+          <button type="button" onClick={restart} className="t-label hidden text-glacier transition-colors hover:text-chalk sm:block">
+            {t.restart}
+          </button>
+          {onClose && (
+            <button type="button" onClick={onClose} aria-label={t.close} className="grid h-10 w-10 shrink-0 place-items-center rounded-full ring-1 ring-chalk/20 transition-colors hover:bg-chalk hover:text-ink">
+              <span aria-hidden className="text-xl leading-none">×</span>
+            </button>
+          )}
+        </div>
+        <ol className="mt-4 grid grid-cols-4 gap-1.5" aria-label={t.headerSub}>
+          {t.steps.map((label, i) => (
+            <li key={label} className="min-w-0" aria-current={i === phase ? "step" : undefined}>
+              <span className={`block h-1 rounded-full transition-colors duration-700 ${i < phase ? "bg-chalk" : i === phase ? "bg-signal" : "bg-chalk/15"}`} />
+              <span className={`t-label mt-1.5 block truncate text-[0.68rem] sm:text-[0.8125rem] ${i <= phase ? "text-chalk" : "text-chalk/40"}`}>{label}</span>
+            </li>
+          ))}
+        </ol>
       </div>
 
       {/* Fil */}
-      <div ref={scrollRef} data-lenis-prevent className="flex-1 overflow-y-auto overscroll-contain px-5 py-6 sm:px-6">
+      <div ref={scrollRef} data-lenis-prevent className="flex-1 overflow-y-auto overscroll-contain bg-paper-2/40 px-5 py-6 sm:px-6">
         <div ref={contentRef} aria-live="polite" className="space-y-6 text-[0.98rem]">
           {lines.map((l) =>
             l.role === "bot" ? (
@@ -430,9 +493,15 @@ export default function DiagnosticChat({ locale }: { locale: Locale }) {
           {/* Réponses de l'IA */}
           {aiMessages.map((m, i) =>
             m.role === "assistant" ? (
-              <Bot key={m.id}>
-                <Markdown text={textOf(m)} streaming={status === "streaming" && i === aiMessages.length - 1} />
-              </Bot>
+              m.id === firstAi?.id ? (
+                <Ordonnance key={m.id} t={t} locale={locale} patient={patient}>
+                  <Markdown text={textOf(m)} streaming={status === "streaming" && i === aiMessages.length - 1} />
+                </Ordonnance>
+              ) : (
+                <Bot key={m.id}>
+                  <Markdown text={textOf(m)} streaming={status === "streaming" && i === aiMessages.length - 1} />
+                </Bot>
+              )
             ) : (
               <User key={m.id}>{textOf(m)}</User>
             ),

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Archivo, Geist_Mono } from "next/font/google";
 import SiteNav from "@/components/site-nav";
+import { Consultation } from "@/components/consultation/consultation";
 import { alternates, isLocale, locales } from "@/lib/i18n";
 import { jsonLd, organizationJsonLd } from "@/lib/seo";
 import "../globals.css";
@@ -71,6 +72,8 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
         <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(organizationJsonLd(lang))} />
         <SiteNav locale={lang} />
         {children}
+        {/* Consultation de Dr Trace : bouton flottant et plein écran, sur tout le site */}
+        <Consultation />
         <div className="grain" aria-hidden />
       </body>
     </html>

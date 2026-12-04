@@ -391,3 +391,34 @@ body {
   .flow-dot { animation: none; left: 100%; transform: translateX(-50%); }
   .flow-node, .timeline-bar { animation: none; }
 }
+
+/* Dr Trace : la crête de devant bat comme un électrocardiogramme (vitesse selon l'humeur, --ecg) */
+.ecg-trace {
+  stroke-dasharray: 26 74;
+  animation: ecg-run var(--ecg, 2.4s) linear infinite;
+}
+@keyframes ecg-run {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+.ecg-beat {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ecg-beat var(--ecg, 2.4s) ease-out infinite;
+}
+@keyframes ecg-beat {
+  0%, 48% { transform: scale(1); opacity: 0.85; }
+  56% { transform: scale(1.9); opacity: 1; }
+  75%, 100% { transform: scale(1); opacity: 0.85; }
+}
+/* Moniteur : la trace défile en continu */
+.ecg-scroll {
+  animation: ecg-scroll calc(var(--ecg, 2.4s) * 2.2) linear infinite;
+}
+@keyframes ecg-scroll {
+  to { transform: translateX(-240px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ecg-trace { animation: none; stroke-dasharray: none; }
+  .ecg-beat, .ecg-scroll { animation: none; }
+}
