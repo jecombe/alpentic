@@ -165,6 +165,17 @@ describe("bot Telegram", () => {
     assert.match(msg, /📞 04 79 00 00 01/);
   });
 
+  it("/brouillons renvoie aussi les brouillons déjà montrés", async () => {
+    const h = harness();
+    const { draftId } = await pendingDraft("deja-vu@x.example");
+    await h.notifier.draftCard(draftId);
+    const before = h.sent().length;
+    await h.text("/brouillons");
+    const after = h.sent().slice(before);
+    assert.match(after[0]!, /en attente/);
+    assert.ok(after.some((t) => t.includes("Chalet &lt;b&gt;Étoile&lt;/b&gt;")), "la carte est renvoyée");
+  });
+
   describe("dans un groupe", () => {
     const GROUP = -100123;
     const FRIEND = 5555;

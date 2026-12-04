@@ -24,6 +24,7 @@ Chaque nuit, je cherche de nouveaux prospects en Tarentaise, j'étudie leur pré
 /resume : le point du jour et les brouillons à valider
 /stats : les chiffres
 /top : les meilleurs prospects en base (/top 20 pour en voir plus)
+/brouillons : revoir tous les brouillons en attente, avec leurs boutons
 /chercher : lancer une recherche de prospects maintenant
 /etudier : étudier les prospects en attente
 /pause, /reprendre : suspendre ou relancer les tâches automatiques
@@ -138,6 +139,13 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
     const n = Math.min(Math.max(Number.parseInt(ctx.match, 10) || 10, 1), 25);
     const leads = await app.repo.leads.top(n);
     await ctx.reply(topList(leads, { dashboardUrl: dashboard }), { parse_mode: "HTML", link_preview_options: { is_disabled: true } });
+  });
+
+  bot.command("brouillons", need("stats"), async (ctx) => {
+    const pending = await app.repo.drafts.allPending(15);
+    if (!pending.length) return void (await ctx.reply("Aucun brouillon en attente. /top pour voir les meilleurs prospects."));
+    await ctx.reply(`${pending.length} brouillon${pending.length > 1 ? "s" : ""} en attente, du meilleur prospect au moins bon :`);
+    for (const d of pending) await notifier.draftCard(d.id);
   });
 
   bot.command("resume", need("run"), (ctx) => background(ctx, "digest", "Résumé"));

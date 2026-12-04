@@ -282,6 +282,16 @@ function draftsRepo(db: Executor) {
       return d?.id ?? null;
     },
     // Brouillons pas encore montrés sur Telegram : les relances, puis les meilleurs scores
+    // Tous les brouillons en attente, déjà montrés ou non (commande /brouillons)
+    async allPending(limit: number) {
+      return db
+        .select({ id: drafts.id })
+        .from(drafts)
+        .innerJoin(leads, eq(leads.id, drafts.lead_id))
+        .where(eq(drafts.status, "pending"))
+        .orderBy(sql`${drafts.kind} = 'followup' DESC`, sql`${leads.score} DESC NULLS LAST`)
+        .limit(limit);
+    },
     async notShownYet(limit: number) {
       return db
         .select({ id: drafts.id })
