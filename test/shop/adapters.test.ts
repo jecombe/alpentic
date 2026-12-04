@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import Stripe from "stripe";
-import { stripeWebhookParser, toPaymentEvent } from "../../shop/adapters/stripe/gateway.ts";
+import { stripeGateway, stripeWebhookParser, toPaymentEvent } from "../../shop/adapters/stripe/gateway.ts";
 import { scryptHasher } from "../../shop/adapters/security/scrypt.ts";
 import { randomTokens } from "../../shop/adapters/security/tokens.ts";
 import { memoryRateLimiter } from "../../shop/adapters/security/rate-limiter.ts";
@@ -36,6 +36,28 @@ describe("Stripe", () => {
     assert.equal(ev("checkout.session.expired")!.type, "expired");
     assert.equal(ev("checkout.session.completed", { payment_intent: { id: "pi_obj" } })!.paymentId, "pi_obj");
     assert.equal(ev("customer.created"), null);
+  });
+});
+
+describe("Stripe mal configuré", () => {
+  it("une clé refusée par Stripe devient « paiement indisponible » pour le client", async () => {
+    // Client Stripe dont les appels HTTP répondent 401, comme avec une clé invalide
+    const http = Stripe.createFetchHttpClient(async () =>
+      new Response(JSON.stringify({ error: { type: "invalid_request_error", message: "Invalid API Key provided" } }), { status: 401, headers: { "content-type": "application/json" } }),
+    );
+    const gateway = stripeGateway(new Stripe("sk_test_invalide", { httpClient: http, maxNetworkRetries: 0 }));
+    const errors: unknown[] = [];
+    const original = console.error;
+    console.error = (...a: unknown[]) => void errors.push(a);
+    try {
+      await assert.rejects(
+        gateway.ensureCustomer({ id: "1", email: "a@b.fr", name: "A", company: null, kind: "pro", stripeCustomerId: null, locale: "fr" }),
+        (e: unknown) => (e as { code?: string }).code === "payment_unavailable",
+      );
+    } finally {
+      console.error = original;
+    }
+    assert.equal(errors.length, 1, "la vraie raison est journalisée pour Jérémy");
   });
 });
 

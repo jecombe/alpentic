@@ -1,14 +1,29 @@
 import Stripe from "stripe";
+import { ShopError } from "../../domain/errors.ts";
 import type { PaymentEvent } from "../../domain/payment.ts";
 import type { CheckoutRequest, PaymentGateway, WebhookParser } from "../../ports/index.ts";
 
 const idOf = (v: string | { id: string } | null | undefined) => (typeof v === "string" ? v : (v?.id ?? null));
 
+// Stripe mal configuré (clé invalide, droits manquants) ou injoignable : pour le client, le paiement
+// n'est simplement pas disponible ; la vraie raison part dans les logs pour Jérémy.
+async function guard<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof Stripe.errors.StripeAuthenticationError || e instanceof Stripe.errors.StripePermissionError || e instanceof Stripe.errors.StripeConnectionError) {
+      console.error(`Stripe indisponible (${e.type}) : ${e.message}`);
+      throw new ShopError("payment_unavailable");
+    }
+    throw e;
+  }
+}
+
 export function stripeGateway(stripe: Stripe): PaymentGateway {
   return {
     async ensureCustomer(u) {
       if (u.stripeCustomerId) return u.stripeCustomerId;
-      const c = await stripe.customers.create(
+      const c = await guard(() => stripe.customers.create(
         {
           email: u.email,
           name: u.kind === "pro" && u.company ? u.company : u.name,
@@ -17,13 +32,13 @@ export function stripeGateway(stripe: Stripe): PaymentGateway {
         },
         // Deux clics rapprochés ne créent pas deux clients
         { idempotencyKey: `customer-${u.id}` },
-      );
+      ));
       return c.id;
     },
 
     async createCheckout(r: CheckoutRequest) {
       const metadata = { order_id: r.orderId, order_number: r.orderNumber, kind: r.kind };
-      const s = await stripe.checkout.sessions.create({
+      const s = await guard(() => stripe.checkout.sessions.create({
         mode: "payment",
         customer: r.customerId,
         client_reference_id: r.orderId,
@@ -38,7 +53,7 @@ export function stripeGateway(stripe: Stripe): PaymentGateway {
         tax_id_collection: { enabled: true },
         success_url: r.successUrl,
         cancel_url: r.cancelUrl,
-      });
+      }));
       if (!s.url) throw new Error("Stripe n'a pas renvoyé d'URL de paiement");
       return { sessionId: s.id, url: s.url };
     },
