@@ -49,7 +49,7 @@ function harness(answers: unknown[] = []) {
 }
 
 async function pendingDraft(email = "chef@chalet.example") {
-  const leadId = await insertLead(db, { name: "Chalet <b>Étoile</b>", email, status: "draft_ready", score: 88, offer: "Site vitrine (990 €)", audit: ({ observations: ["Pas de version anglaise"] }) });
+  const leadId = await insertLead(db, { name: "Chalet <b>Étoile</b>", email, status: "draft_ready", score: 88, offer: "Site vitrine (1 290 €)", audit: ({ observations: ["Pas de version anglaise"] }) });
   const draftId = await insertDraft(db, { lead_id: leadId, subject: "Votre site en anglais", body: "Bonjour, …" });
   return { leadId, draftId };
 }

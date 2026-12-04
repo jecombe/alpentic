@@ -1,6 +1,7 @@
 import type { App, LeadRow } from "../app.ts";
 import { nafLabel } from "../naf.ts";
 import { researchPrompt, researchSchema, researchSystem, type Research } from "../ai/prompts.ts";
+import { hasEnglishVersion, NO_ENGLISH_CLAIM } from "../sources/languages.ts";
 
 // Étude des prospects : recherche web par Claude, audit, score, brouillon d'e-mail.
 // Volontairement limité à quelques prospects par nuit pour ménager l'abonnement.
@@ -34,17 +35,29 @@ const cleanUrl = (u: string | null) => {
 };
 const cleanEmail = (e: string | null) => (e && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim()) ? e.trim().toLowerCase() : null);
 
-export async function applyResearch(app: App, lead: LeadRow, r: Research, speed: number | null) {
+export type SiteFacts = { speed: number | null; english: boolean | null };
+
+export async function applyResearch(app: App, lead: LeadRow, r: Research, facts: SiteFacts) {
+  const { speed, english } = facts;
   const website = cleanUrl(r.website);
+  // L'IA a dit « pas d'anglais » mais le site en a une version : on retire le constat faux, et un
+  // brouillon construit dessus ne part pas.
+  const wrongEnglish = english === true;
+  const pitchOnEnglish = wrongEnglish && [r.angle, r.subject, r.body].some((t) => NO_ENGLISH_CLAIM.test(t));
   const email = cleanEmail(r.email);
   const optedOut = email ? await app.repo.optouts.has(email) : false;
   // Introuvable en ligne n'est pas une raison d'écarter : un commerce qui ouvre sans site est
   // souvent la meilleure piste (à aller voir). Seuls un motif explicite ou un score faible écartent.
   const discard = Boolean(r.discard_reason) || r.score < DISCARD_BELOW;
-  const withDraft = !discard && !optedOut && Boolean(email) && r.score >= app.config.MIN_SCORE_FOR_DIGEST;
+  const withDraft = !discard && !optedOut && !pitchOnEnglish && Boolean(email) && r.score >= app.config.MIN_SCORE_FOR_DIGEST;
   const status = optedOut ? "do_not_contact" : discard ? "discarded" : withDraft ? "draft_ready" : "qualified";
 
-  const observations = speed !== null && speed < 50 ? [...r.observations, `Site lent sur mobile (PageSpeed ${speed}/100)`] : r.observations;
+  let observations = r.observations;
+  if (wrongEnglish) {
+    observations = observations.filter((o) => !NO_ENGLISH_CLAIM.test(o));
+    observations.push("Le site a une version anglaise (vérifié)");
+  }
+  if (speed !== null && speed < 50) observations = [...observations, `Site lent sur mobile (PageSpeed ${speed}/100)`];
 
   await app.repo.leads.applyResearch(
     lead.id,
@@ -70,6 +83,9 @@ export async function applyResearch(app: App, lead: LeadRow, r: Research, speed:
       data: { score: r.score, email: Boolean(email), website },
     });
     if (withDraft) await app.repo.events.log("draft.created", `Brouillon prêt pour ${lead.name}`, { leadId: lead.id });
+    if (pitchOnEnglish) {
+      await app.repo.events.log("lead.researched", `${lead.name} : brouillon écarté, il reprochait l'absence d'anglais alors que le site en a une version`, { leadId: lead.id });
+    }
   }
   return status;
 }
@@ -95,8 +111,10 @@ export async function enrichLeads(app: App, opts: { limit?: number; leadIds?: nu
       stats.tokens += usage.inputTokens + usage.outputTokens;
       stats.searches += usage.webSearches;
       const site = cleanUrl(data.website);
-      const speed = site ? await pagespeed(site, opts.fetchImpl) : null;
-      const status = await applyResearch(app, lead, data, speed);
+      const [speed, english] = site
+        ? await Promise.all([pagespeed(site, opts.fetchImpl), hasEnglishVersion(site, opts.fetchImpl)])
+        : [null, null];
+      const status = await applyResearch(app, lead, data, { speed, english });
       stats.studied++;
       if (status === "draft_ready") stats.drafts++;
       if (status === "discarded") stats.discarded++;

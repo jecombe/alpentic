@@ -352,3 +352,43 @@ describe("tri avant l'analyse", () => {
     assert.deepEqual([row!.triaged_at, row!.status], [null, "new"]);
   });
 });
+
+describe("version anglaise", () => {
+  const html = (body: string) => new Response(body, { status: 200, headers: { "content-type": "text/html" } });
+  // Le site a une page /en (sélecteur en JavaScript, invisible pour l'IA), PageSpeed répond à part
+  const siteWithEnglish = (async (input: string | URL | Request) => {
+    const url = String(input);
+    if (url.includes("pagespeedonline")) return json({ lighthouseResult: { categories: { performance: { score: 0.9 } } } });
+    if (url.endsWith("/en")) return html('<html lang="en"><body>Welcome</body></html>');
+    return html('<html lang="fr"><body>Bienvenue</body></html>');
+  }) as unknown as typeof fetch;
+
+  it("repère une version anglaise dans le code de la page", async () => {
+    const { htmlHasEnglish } = await import("../src/sources/languages.ts");
+    assert.ok(htmlHasEnglish('<link rel="alternate" hreflang="en" href="https://x.example/en/">'));
+    assert.ok(htmlHasEnglish('{"locales":["en","fr"]}'));
+    assert.ok(htmlHasEnglish('<a href="/en/">EN</a>'));
+    assert.ok(!htmlHasEnglish('<html lang="fr"><a href="/entreprise">Entreprise</a></html>'));
+  });
+
+  it("n'envoie pas un brouillon qui reproche l'absence d'anglais si le site en a une", async () => {
+    const id = await insertLead(db, { name: "Open" });
+    const { app } = makeApp(db, { answers: [research()] });
+    await enrichLeads(app, { leadIds: [id], fetchImpl: siteWithEnglish });
+    const lead = await getLead(db, id);
+    assert.equal(lead!.status, "qualified");
+    assert.equal((await draftsOf(db, id)).length, 0);
+    const obs = lead!.audit.observations as string[];
+    assert.ok(!obs.includes("Site uniquement en français"));
+    assert.ok(obs.includes("Le site a une version anglaise (vérifié)"));
+  });
+
+  it("garde un brouillon sans rapport avec l'anglais", async () => {
+    const id = await insertLead(db);
+    const { app } = makeApp(db, {
+      answers: [research({ angle: "Pas de réservation en ligne.", subject: "Réserver en ligne", body: "Bonjour, on ne peut pas réserver en ligne sur votre site…" })],
+    });
+    await enrichLeads(app, { leadIds: [id], fetchImpl: siteWithEnglish });
+    assert.equal((await getLead(db, id))!.status, "draft_ready");
+  });
+});

@@ -1,20 +1,22 @@
 import { z } from "zod";
 
-// Tout ce que l'IA sait d'Alpentic. Les prix sont ceux du site (HT).
+// Tout ce que l'IA sait d'Alpentic. Les prix sont ceux du site (lib/content.ts), sans TVA
+// (franchise : TVA non applicable). L'automatisation passe en premier, les sites ensuite.
 export const OFFERS = [
+  "Automatisation : formulaire, devis, relances, planning, factures (490 €+ par workflow)",
+  "Mise en place des fonctions automatiques des logiciels déjà utilisés (290 €+)",
+  "Assistant sur le site, en français et en anglais, à partir de leurs documents (790 €+)",
   "Page de lancement (490 €)",
-  "Site vitrine (990 €)",
+  "Site vitrine (1 290 €)",
   "Site sur mesure : réservation, paiement, boutique (2 500 €+)",
-  "Mise en place de l'IA dans les logiciels déjà utilisés (290 €+)",
-  "Automatisation : formulaire, devis, relances, factures (490 € par workflow)",
-  "Assistant IA sur le site, FR/EN, à partir de leurs documents (790 €+)",
-  "Référent technique (200 €/h)",
+  "Référent technique (90 €/h)",
 ] as const;
 
-const ABOUT = `Alpentic est le studio de Jérémy, développeur basé à Bourg-Saint-Maurice (Savoie).
-Il crée des sites web, installe des agents IA et automatise les tâches répétitives pour les
-entreprises de Tarentaise : hôtels, chalets, restaurants, loueurs de ski, agences immobilières,
-conciergeries, artisans. Il se déplace chez les clients.
+const ABOUT = `Alpentic est le studio de Jérémy, développeur basé en Savoie, qui travaille à distance.
+Il automatise les tâches répétitives des petites entreprises (devis, relances, réservations,
+factures, réponses aux clients) et crée leur site web. Clients types : hôtels, chalets, restaurants,
+loueurs, agences immobilières, conciergeries, artisans. Le premier échange se fait en visio ou par
+téléphone ; il peut passer sur place en Savoie si besoin.
 Offres :
 ${OFFERS.map((o) => `- ${o}`).join("\n")}`;
 
@@ -44,11 +46,15 @@ Tu fais de la prospection pour Alpentic. On te donne un établissement tiré de 
 2. Note ce qui est vérifiable : pas de site, site daté ou lent, pas de version anglaise alors que la
    clientèle est internationale, pas de réservation ou de commande en ligne, avis Google sans réponse,
    formulaire de contact seul, informations pratiques introuvables…
+   WebFetch ne voit pas le JavaScript : un sélecteur de langue, un module de réservation ou un chat
+   peuvent exister sans apparaître dans ce que tu lis. Avant d'affirmer qu'il manque quelque chose,
+   vérifie autrement (pour l'anglais : ouvre /en, cherche des balises hreflang ou une page anglaise
+   dans les résultats de recherche). Si tu n'as pas pu le vérifier, ne t'en sers pas comme argument.
 3. Donne un score de 0 à 100. Haut : un vrai besoin visible et une offre qui y répond. Bas : site
    récent et complet, chaîne nationale, établissement fermé ou introuvable.
 4. Rédige un premier e-mail en français, vouvoiement, 120 mots maximum. Commence par un constat
    précis et vrai sur leur établissement, propose une seule idée concrète, finis par une question
-   simple (un appel de 15 minutes, ou passer les voir). Pas de flatterie, pas de jargon, pas de lien,
+   simple (un appel de 15 minutes). Pas de flatterie, pas de jargon, pas de lien,
    pas de promesse chiffrée inventée, pas de « j'espère que vous allez bien ».
 N'invente jamais un e-mail ou un fait : si tu ne trouves pas, mets null.
 ${SAFETY}`;

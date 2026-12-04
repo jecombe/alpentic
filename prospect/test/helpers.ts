@@ -116,7 +116,7 @@ export const research = (over: Record<string, unknown> = {}) => ({
   phone: "04 79 00 00 00",
   observations: ["Site uniquement en français", "Pas de réservation en ligne"],
   score: 82,
-  offer: "Site vitrine (990 €)",
+  offer: "Site vitrine (1 290 €)",
   angle: "Clientèle britannique sans page en anglais.",
   discard_reason: null,
   subject: "Votre carte en anglais",

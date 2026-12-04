@@ -42,7 +42,7 @@ const schema = z.object({
   MAIL_DAILY_CAP: z.coerce.number().int().default(15),
   SIGNATURE: z
     .string()
-    .default("Jérémy\nAlpentic, sites web et agents IA à Bourg-Saint-Maurice\nhttps://alpentic.com"),
+    .default("Jérémy\nAlpentic, automatisations et sites web, basé en Savoie\nhttps://alpentic.com"),
 
   // Lecture de la boîte : réponses des prospects et alertes des plateformes freelance
   IMAP_HOST: z.string().optional(),
