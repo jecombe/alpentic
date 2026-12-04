@@ -28,7 +28,7 @@ try {
     const app: App = {
       repo: makeRepo(db),
       config,
-      ai: (req) => askClaude({ bin: config.CLAUDE_BIN, model: config.CLAUDE_MODEL, timeoutMs: config.CLAUDE_TIMEOUT_MS }, req),
+      ai: (req) => askClaude({ bin: config.CLAUDE_BIN, model: config.WRITING_MODEL, timeoutMs: config.CLAUDE_TIMEOUT_MS }, req),
       mailer: smtpMailer(config),
       notify: { text: async () => {}, draftCard: async () => {}, opportunity: async () => {} },
     };

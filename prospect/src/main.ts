@@ -16,7 +16,7 @@ const { db, close } = createDb(config.DATABASE_URL);
 const applied = await migrate(db);
 if (applied.length) console.log(`Migrations appliquées : ${applied.join(", ")}`);
 
-const claude = { bin: config.CLAUDE_BIN, model: config.CLAUDE_MODEL, timeoutMs: config.CLAUDE_TIMEOUT_MS };
+const claude = { bin: config.CLAUDE_BIN, model: config.WRITING_MODEL, timeoutMs: config.CLAUDE_TIMEOUT_MS };
 const app: App = {
   repo: makeRepo(db),
   config,

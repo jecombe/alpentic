@@ -100,6 +100,7 @@ export async function enrichLeads(app: App, opts: { limit?: number; leadIds?: nu
     try {
       const { data, usage } = await app.ai({
         system: researchSystem,
+        model: app.config.RESEARCH_MODEL,
         prompt: researchPrompt({
           ...lead,
           naf_label: nafLabel(lead.naf),

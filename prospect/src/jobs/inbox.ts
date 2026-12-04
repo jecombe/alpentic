@@ -16,6 +16,7 @@ export async function handleReply(app: App, mail: IncomingMail) {
   if (!lead) return false;
   const { data } = await app.ai({
     system: replySystem,
+    model: app.config.LIGHT_MODEL,
     prompt: `Objet : ${mail.subject}\n\n${mail.text.slice(0, 4000)}`,
     schema: replySchema,
   });
@@ -39,6 +40,7 @@ export async function handleReply(app: App, mail: IncomingMail) {
 export async function handleAlert(app: App, mail: IncomingMail) {
   const { data } = await app.ai({
     system: alertsSystem,
+    model: app.config.LIGHT_MODEL,
     prompt: `Expéditeur : ${mail.from}\nObjet : ${mail.subject}\n\n${mail.text.slice(0, 8000)}`,
     schema: alertsSchema,
   });

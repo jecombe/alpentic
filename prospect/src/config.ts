@@ -20,15 +20,18 @@ const schema = z.object({
 
   // Claude Code sur l'abonnement : jeton créé avec `claude setup-token`
   CLAUDE_BIN: z.string().default("claude"),
-  CLAUDE_MODEL: z.string().default("opus"),
+  // Trois niveaux pour ménager l'abonnement (Opus consomme la limite bien plus vite) :
+  // léger pour classer, rédaction pour écrire, recherche pour l'étude complète d'un prospect.
+  LIGHT_MODEL: z.string().default("haiku"),
+  WRITING_MODEL: z.string().default("sonnet"),
+  RESEARCH_MODEL: z.string().default("sonnet"),
   CLAUDE_TIMEOUT_MS: z.coerce.number().int().default(240_000),
 
   // Prospection
   COMMUNES: csv("73054,73285,73232,73176,73296,73304,73323,73197,73142,73006,73150,73181,73015,73227,73257,73071,73055,73206,73057"),
   NAF_CODES: csv("55.10Z,55.20Z,56.10A,56.10C,56.30Z,77.21Z,47.64Z,68.31Z,68.32A,79.90Z,93.29Z,43.22A,43.21A,96.02A"),
   ENRICH_PER_RUN: z.coerce.number().int().default(30),
-  // Tri avant l'analyse : un modèle léger écarte les sociétés sans intérêt, sans recherche web
-  TRIAGE_MODEL: z.string().default("haiku"),
+  // Tri avant l'analyse (modèle léger) : écarte les sociétés sans intérêt, sans recherche web
   TRIAGE_PER_RUN: z.coerce.number().int().default(600),
   TRIAGE_MIN_SCORE: z.coerce.number().int().default(35),
   MIN_SCORE_FOR_DIGEST: z.coerce.number().int().default(60),

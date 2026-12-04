@@ -13,6 +13,7 @@ export async function prepareFollowups(app: App) {
     try {
       const { data } = await app.ai({
         system: rewriteSystem,
+        model: app.config.WRITING_MODEL,
         prompt: `Premier e-mail envoyé il y a une semaine, resté sans réponse :\nObjet : ${first_subject}\n\n${first_body}\n\nConsigne : écris une relance courte (60 mots maximum), polie, qui rappelle l'idée en une phrase et propose un créneau simple. Objet commençant par « Re: ».`,
         schema: rewriteSchema,
       });

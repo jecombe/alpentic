@@ -213,7 +213,7 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
     }
     await ctx.replyWithChatAction("typing");
     try {
-      const { data } = await app.ai({ system: chatSystem, prompt: `${await chatContext()}\n\nMessage de Jérémy : ${ctx.message.text}`, schema: chatSchema });
+      const { data } = await app.ai({ system: chatSystem, model: app.config.WRITING_MODEL, prompt: `${await chatContext()}\n\nMessage de Jérémy : ${ctx.message.text}`, schema: chatSchema });
       await app.repo.events.log("chat", `Discussion : ${ctx.message.text.slice(0, 120)}`);
       const a = data.action;
       if (a.type === "none") return ctx.reply(data.reply);
@@ -235,6 +235,7 @@ export function createBot(app: App, runJob: RunJob, opts: { botInfo?: Bot["botIn
     try {
       const { data } = await app.ai({
         system: rewriteSystem,
+        model: app.config.WRITING_MODEL,
         prompt: `Prospect : ${found.lead.name} (${nafLabel(found.lead.naf)}, ${found.lead.commune}).\nE-mail actuel :\nObjet : ${found.draft.subject}\n\n${found.draft.body}\n\nConsigne de Jérémy : ${instruction}`,
         schema: rewriteSchema,
       });

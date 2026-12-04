@@ -18,7 +18,7 @@ export async function triageLeads(app: App, opts: { limit?: number } = {}) {
     try {
       const { data } = await app.ai({
         system: triageSystem,
-        model: app.config.TRIAGE_MODEL,
+        model: app.config.LIGHT_MODEL,
         schema: triageSchema,
         prompt: batch
           .map((l) => `${l.id} | ${l.name} | société : ${l.legal_name ?? "?"} | ${nafLabel(l.naf)} | ${l.commune ?? ""} | ouvert le ${l.opened_on ? l.opened_on.toISOString().slice(0, 10) : "?"}`)

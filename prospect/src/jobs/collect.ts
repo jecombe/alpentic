@@ -74,6 +74,7 @@ export async function collectTenders(app: App, fetchImpl?: typeof fetch) {
   // Un seul appel à l'IA pour tout le lot
   const { data } = await app.ai({
     system: tendersSystem,
+    model: app.config.LIGHT_MODEL,
     prompt: todo.map((f) => `[${f.external_id}] ${f.title} (acheteur : ${f.buyer ?? "inconnu"})`).join("\n"),
     schema: tendersSchema,
   });
