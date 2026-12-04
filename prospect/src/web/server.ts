@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { Hono } from "hono";
+import { Hono, type Context, type Next } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { html } from "hono/html";
 import type { App } from "../app.ts";
@@ -7,30 +7,41 @@ import type { EventRow } from "../db/repo.ts";
 import { LEAD_STATUSES, type LeadStatus } from "../db/schema.ts";
 import { statsLine } from "../text.ts";
 import {
-  DRAFT_STATUS, EVENT_LABEL, STATUS, activity, fmtDate, fmtDay, fmtDuration, jobLabel, layout, loginPage, statusPill,
+  DRAFT_STATUS, EVENT_LABEL, STATUS, activity, fmtDate, fmtDay, fmtDuration, jobLabel, layout, loginPage, magicPage, stagePill, statusPill, type WebUser,
 } from "./views.ts";
+import { registerSales, teamSummary } from "./sales.ts";
+import { consumeLogin } from "../sales/service.ts";
+import { may, sellerActorOf } from "./guards.ts";
 
-// Tableau de bord en lecture : ce que l'agent a trouvé, étudié, préparé et envoyé.
-// Protégé par un mot de passe unique (DASHBOARD_PASSWORD) et un cookie signé.
+// Tableau de bord : ce que l'agent a trouvé, étudié, préparé et envoyé, et le travail de l'équipe.
+// Deux sortes de comptes, chacun dans un cookie signé :
+// - l'admin (Jérémy), avec le mot de passe DASHBOARD_PASSWORD, voit et règle tout ;
+// - un commercial, connecté par un lien à usage unique que le bot lui envoie (/connexion),
+//   ne voit que ses prospects et les prospects libres.
 
 const COOKIE = "alp_session";
 const SESSION_DAYS = 30;
 const PAGE = 50;
 
-type Ev = EventRow;
+const SELLER_SESSION_DAYS = 14;
 
-export function sign(secret: string, expires: number) {
-  return `${expires}.${createHmac("sha256", secret).update(`session:${expires}`).digest("base64url")}`;
+type Ev = EventRow;
+export type WebEnv = { Variables: { user: WebUser } };
+
+// Jeton de session : « qui.expiration.signature », qui = « a » (admin) ou « s12 » (commercial n° 12)
+export function sign(secret: string, expires: number, who = "a") {
+  return `${who}.${expires}.${createHmac("sha256", secret).update(`session:${who}:${expires}`).digest("base64url")}`;
 }
 
-export function verify(secret: string, token: string | undefined, now = Date.now()) {
-  if (!token) return false;
-  const [exp, mac] = token.split(".");
-  if (!exp || !mac || Number(exp) < now) return false;
-  const expected = sign(secret, Number(exp)).split(".")[1]!;
+// Renvoie « a », « s12 »… si le jeton est authentique et pas expiré, sinon null
+export function verify(secret: string, token: string | undefined, now = Date.now()): string | null {
+  if (!token) return null;
+  const [who, exp, mac] = token.split(".");
+  if (!who || !exp || !mac || !/^(a|s\d+)$/.test(who) || !(Number(exp) >= now)) return null;
+  const expected = sign(secret, Number(exp), who).split(".")[2]!;
   const a = Buffer.from(mac);
   const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
+  return a.length === b.length && timingSafeEqual(a, b) ? who : null;
 }
 
 const samePassword = (given: string, real: string) => {
@@ -41,20 +52,20 @@ const samePassword = (given: string, real: string) => {
 
 const eventClass = (k: string) => (k === "error" || k === "mail.failed" ? "error" : k.startsWith("mail.") ? "mail" : "");
 
-function timeline(events: Ev[], withLead = true) {
+export function timeline(events: Ev[], withLead = true) {
   if (!events.length) return html`<p class="empty">Rien pour l'instant.</p>`;
   return html`<ol class="timeline">
     ${events.map(
       (e) => html`<li>
         <time datetime="${new Date(e.at).toISOString()}">${fmtDate(e.at)}</time>
-        <div><span class="k ${eventClass(e.kind)}">${EVENT_LABEL[e.kind] ?? e.kind}</span>${withLead && e.lead_id ? html`<a href="/prospects/${e.lead_id}">${e.message}</a>` : e.message}</div>
+        <div><span class="k ${eventClass(e.kind)}">${EVENT_LABEL[e.kind] ?? e.kind}${e.seller_name ? ` · ${e.seller_name}` : ""}</span>${withLead && e.lead_id ? html`<a href="/prospects/${e.lead_id}">${e.message}</a>` : e.message}</div>
       </li>`,
     )}
   </ol>`;
 }
 
-export function createServer(app: App) {
-  const web = new Hono();
+export function createServer(app: App, opts: { botUsername?: () => string | undefined } = {}) {
+  const web = new Hono<WebEnv>();
   const secret = `${app.config.DASHBOARD_PASSWORD}:${app.config.TELEGRAM_BOT_TOKEN}`;
   const secure = app.config.PUBLIC_URL.startsWith("https://");
 
@@ -67,6 +78,20 @@ export function createServer(app: App) {
     }
   });
 
+  const openSession = (c: Context, who: string, days: number) =>
+    setCookie(c, COOKIE, sign(secret, Date.now() + days * 86_400_000, who), { httpOnly: true, secure, sameSite: "Lax", path: "/", maxAge: days * 86_400 });
+
+  // Contre les requêtes forgées depuis un autre site : un POST doit venir d'ici
+  // (le cookie SameSite=Lax protège déjà ; ceci couvre les vieux navigateurs)
+  web.use("*", async (c, next) => {
+    if (c.req.method === "POST") {
+      const origin = c.req.header("origin");
+      const host = c.req.header("x-forwarded-host") ?? c.req.header("host");
+      if (origin && host && origin !== "null" && new URL(origin).host !== host) return c.text("Requête refusée", 403);
+    }
+    await next();
+  });
+
   web.get("/login", (c) => c.html(loginPage()));
   web.post("/login", async (c) => {
     const form = await c.req.parseBody();
@@ -74,9 +99,21 @@ export function createServer(app: App) {
       await new Promise((r) => setTimeout(r, 800)); // freine les essais en série
       return c.html(loginPage("Mot de passe incorrect."), 401);
     }
-    const expires = Date.now() + SESSION_DAYS * 86_400_000;
-    setCookie(c, COOKIE, sign(secret, expires), { httpOnly: true, secure, sameSite: "Lax", path: "/", maxAge: SESSION_DAYS * 86_400 });
+    openSession(c, "a", SESSION_DAYS);
     return c.redirect("/");
+  });
+
+  // Lien envoyé par le bot. Le GET n'utilise pas le jeton (Telegram et les navigateurs ouvrent
+  // parfois les liens en avance) : il faut appuyer sur le bouton, qui envoie un POST.
+  web.get("/connexion/:token{[A-Za-z0-9_-]{32}}", (c) => c.html(magicPage(c.req.param("token"))));
+  web.post("/connexion/:token{[A-Za-z0-9_-]{32}}", async (c) => {
+    const seller = await consumeLogin(app, c.req.param("token"));
+    if (!seller) {
+      await new Promise((r) => setTimeout(r, 500));
+      return c.html(loginPage("Ce lien est expiré ou a déjà servi. Écris /connexion au bot Telegram pour en recevoir un nouveau."), 401);
+    }
+    openSession(c, `s${seller.id}`, SELLER_SESSION_DAYS);
+    return c.redirect("/mes");
   });
   web.post("/logout", (c) => {
     deleteCookie(c, COOKIE, { path: "/" });
@@ -84,10 +121,35 @@ export function createServer(app: App) {
   });
 
   web.use("*", async (c, next) => {
-    if (!verify(secret, getCookie(c, COOKIE))) return c.redirect("/login");
+    const who = verify(secret, getCookie(c, COOKIE));
+    if (!who) return c.redirect("/login");
+    if (who === "a") c.set("user", { kind: "admin" });
+    else {
+      // Un commercial désactivé perd l'accès tout de suite, même avec une session en cours
+      const seller = await app.repo.sellers.byId(Number(who.slice(1)));
+      if (!seller?.active) {
+        deleteCookie(c, COOKIE, { path: "/" });
+        return c.redirect("/login");
+      }
+      c.set("user", { kind: "seller", seller });
+    }
     c.header("Cache-Control", "no-store");
     await next();
   });
+
+  // Pages réservées à l'admin ; un commercial est renvoyé vers ses prospects
+  const adminOnly = async (c: Context<WebEnv>, next: Next) => {
+    if (c.get("user").kind !== "admin") return c.redirect("/mes");
+    await next();
+  };
+  for (const path of ["/", "/prospects", "/journal", "/equipe", "/equipe/*"]) web.use(path, adminOnly);
+  web.use("/opportunites", async (c, next) => {
+    const u = c.get("user");
+    if (u.kind === "seller" && !may(sellerActorOf(u), "opportunites")) return c.redirect("/mes");
+    await next();
+  });
+
+  registerSales(web, app, opts);
 
   // ── Vue d'ensemble ──────────────────────────────────────────────────────────
   web.get("/", async (c) => {
@@ -96,6 +158,7 @@ export function createServer(app: App) {
     const events = await app.repo.events.recent(25);
     const top = await app.repo.leads.top(8);
     const paused = await app.repo.settings.get("paused", false);
+    const team = await teamSummary(app);
     const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : "—");
     const funnel: [string, number, string][] = [
       ["Prospects trouvés", k.total!, ""],
@@ -126,6 +189,15 @@ export function createServer(app: App) {
           </section>
         </div>
         <div class="stack">
+          ${team.length
+            ? html`<section class="card">
+                <h2>Équipe</h2>
+                <ul class="funnel">
+                  ${team.map((t) => html`<li><a href="/equipe/${t.id}">${t.name}</a><span class="muted">${t.open} en cours · ${t.rdv} RDV · <b>${t.won}</b> signé${t.won > 1 ? "s" : ""}</span></li>`)}
+                </ul>
+                <p><a href="/equipe">Gérer l'équipe</a></p>
+              </section>`
+            : ""}
           <section class="card">
             <h2>Entonnoir</h2>
             <ul class="funnel">
@@ -156,7 +228,7 @@ export function createServer(app: App) {
           </section>
         </div>
       </div>`;
-    return c.html(layout({ title: "Vue d'ensemble", path: "/", paused, body }));
+    return c.html(layout({ title: "Vue d'ensemble", path: "/", paused, body, user: c.get("user") }));
   });
 
   // ── Prospects ───────────────────────────────────────────────────────────────
@@ -164,12 +236,16 @@ export function createServer(app: App) {
     const status = c.req.query("statut") ?? "";
     const commune = c.req.query("commune") ?? "";
     const q = (c.req.query("q") ?? "").trim();
+    const who = c.req.query("commercial") ?? "";
     const page = Math.max(1, Number(c.req.query("page") ?? 1) || 1);
     const known = LEAD_STATUSES.find((s) => s === status && STATUS[s]) as LeadStatus | undefined;
-    const rows = await app.repo.leads.search({ status: known, commune: commune || undefined, q: q || undefined, limit: PAGE + 1, offset: (page - 1) * PAGE });
+    const seller = who === "libre" ? ("libre" as const) : /^\d+$/.test(who) ? Number(who) : undefined;
+    const rows = await app.repo.leads.search({ status: known, commune: commune || undefined, q: q || undefined, seller, limit: PAGE + 1, offset: (page - 1) * PAGE });
     const communes = await app.repo.leads.communes();
+    const sellers = await app.repo.sellers.all();
+    const names = new Map(sellers.map((x) => [x.id, x.name]));
     const more = rows.length > PAGE;
-    const qs = (p: number) => `?${new URLSearchParams({ statut: status, commune, q, page: String(p) })}`;
+    const qs = (p: number) => `?${new URLSearchParams({ statut: status, commune, q, commercial: who, page: String(p) })}`;
     const body = html`
       <h1>Prospects</h1>
       <p class="sub">Établissements trouvés dans l'annuaire officiel, puis étudiés par l'agent.</p>
@@ -181,18 +257,25 @@ export function createServer(app: App) {
         <select name="commune" aria-label="Commune"><option value="">Toutes les communes</option>
           ${communes.map((x) => html`<option value="${x.commune}" ${x.commune === commune ? "selected" : ""}>${x.commune} (${x.n})</option>`)}
         </select>
+        ${sellers.length
+          ? html`<select name="commercial" aria-label="Commercial"><option value="">Tous les commerciaux</option>
+              <option value="libre" ${who === "libre" ? "selected" : ""}>Libres</option>
+              ${sellers.map((x) => html`<option value="${x.id}" ${String(x.id) === who ? "selected" : ""}>${x.name}</option>`)}
+            </select>`
+          : ""}
         <button class="btn ghost">Filtrer</button>
       </form>
       <section class="card">
         ${rows.length
           ? html`<div class="table-wrap"><table>
-              <thead><tr><th>Établissement</th><th class="hide-sm">Activité</th><th class="num">Score</th><th>Statut</th><th class="hide-sm">Mis à jour</th></tr></thead>
+              <thead><tr><th>Établissement</th><th class="hide-sm">Activité</th><th class="num">Score</th><th>Statut</th><th class="hide-sm">Commercial</th><th class="hide-sm">Mis à jour</th></tr></thead>
               <tbody>${rows.slice(0, PAGE).map(
                 (l) => html`<tr>
                   <td><a href="/prospects/${l.id}">${l.name}</a><br><span class="muted">${l.commune}</span></td>
                   <td class="hide-sm muted">${activity(l.naf)}</td>
                   <td class="num"><span class="score ${(l.score ?? 0) >= 75 ? "hi" : ""}">${l.score ?? "—"}</span></td>
                   <td>${statusPill(l.status)}</td>
+                  <td class="hide-sm">${l.assigned_to ? html`${names.get(l.assigned_to) ?? "?"}<br>${stagePill(l.stage)}` : html`<span class="muted">—</span>`}</td>
                   <td class="hide-sm muted">${fmtDate(l.updated_at)}</td>
                 </tr>`,
               )}</tbody></table></div>`
@@ -202,63 +285,7 @@ export function createServer(app: App) {
         ${page > 1 ? html`<a class="btn ghost" href="${qs(page - 1)}">Page précédente</a>` : ""}
         ${more ? html`<a class="btn ghost" href="${qs(page + 1)}">Page suivante</a>` : ""}
       </nav>`;
-    return c.html(layout({ title: "Prospects", path: "/prospects", paused: await app.repo.settings.get("paused", false), body }));
-  });
-
-  web.get("/prospects/:id{[0-9]+}", async (c) => {
-    const id = Number(c.req.param("id"));
-    const l = await app.repo.leads.byId(id);
-    if (!l) return c.html(layout({ title: "Introuvable", path: "/prospects", body: html`<h1>Prospect introuvable</h1><p><a href="/prospects">Retour à la liste</a></p>` }), 404);
-    const drafts = await app.repo.drafts.forLead(id);
-    const events = await app.repo.events.forLead(id, 50);
-    const obs = l.audit.observations ?? [];
-    const body = html`
-      <p><a href="/prospects" class="muted">← Prospects</a></p>
-      <h1>${l.name}</h1>
-      <p class="sub">${activity(l.naf)} à ${l.commune} · ${statusPill(l.status)}</p>
-      <div class="grid cols">
-        <div class="stack">
-          <section class="card">
-            <h2>Ce que l'agent a vu</h2>
-            ${l.angle ? html`<p>${l.angle}</p>` : ""}
-            ${obs.length ? html`<ul class="obs">${obs.map((o) => html`<li>${o}</li>`)}</ul>` : html`<p class="empty">${l.researched_at ? "Aucun constat particulier." : "Pas encore étudié."}</p>`}
-            ${l.audit.discard_reason ? html`<p class="muted">Écarté : ${l.audit.discard_reason}</p>` : ""}
-            ${l.research_error ? html`<p class="error">Dernière erreur : ${l.research_error}</p>` : ""}
-          </section>
-          <section class="card">
-            <h2>E-mails</h2>
-            ${drafts.length
-              ? drafts.map(
-                  (d) => html`<article class="stack" style="padding:.4rem 0 1rem">
-                    <p><b>${d.kind === "followup" ? "Relance" : "Premier e-mail"}</b> · <span class="muted">${DRAFT_STATUS[d.status]}, ${fmtDate(d.sent_at ?? d.decided_at ?? d.created_at)}</span></p>
-                    <div class="mail"><b>${d.subject}</b>\n\n${d.body}</div>
-                    ${d.error ? html`<p class="error">${d.error}</p>` : ""}
-                  </article>`,
-                )
-              : html`<p class="empty">Aucun brouillon.</p>`}
-          </section>
-        </div>
-        <div class="stack">
-          <section class="card">
-            <h2>Fiche</h2>
-            <dl class="facts">
-              <dt>Tri</dt><dd>${l.triage !== null ? html`${l.triage} / 100${l.triage_reason ? html` <span class="muted">(${l.triage_reason})</span>` : ""}` : "—"}</dd>
-              <dt>Score</dt><dd><span class="score ${(l.score ?? 0) >= 75 ? "hi" : ""}">${l.score ?? "—"}</span>${l.score !== null ? " / 100" : ""}</dd>
-              <dt>Offre</dt><dd>${l.offer ?? "—"}</dd>
-              <dt>Site</dt><dd>${l.website ? html`<a href="${l.website}" target="_blank" rel="noopener noreferrer">${l.website}</a>` : "aucun trouvé"}</dd>
-              <dt>Vitesse</dt><dd>${l.pagespeed !== null ? `${l.pagespeed} / 100 sur mobile` : "—"}</dd>
-              <dt>E-mail</dt><dd>${l.email ?? "—"}</dd>
-              <dt>Téléphone</dt><dd>${l.phone ?? "—"}</dd>
-              <dt>Adresse</dt><dd>${l.address ?? "—"}</dd>
-              <dt>Société</dt><dd>${l.legal_name ?? "—"}${l.siret ? html`<br><span class="muted">SIRET ${l.siret}</span>` : ""}</dd>
-              <dt>Ouvert le</dt><dd>${fmtDay(l.opened_on)}</dd>
-              <dt>Étudié le</dt><dd>${fmtDate(l.researched_at)}</dd>
-            </dl>
-          </section>
-          <section class="card"><h2>Historique</h2>${timeline(events, false)}</section>
-        </div>
-      </div>`;
-    return c.html(layout({ title: l.name, path: "/prospects", paused: await app.repo.settings.get("paused", false), body }));
+    return c.html(layout({ title: "Prospects", path: "/prospects", paused: await app.repo.settings.get("paused", false), body, user: c.get("user") }));
   });
 
   // ── Journal ─────────────────────────────────────────────────────────────────
@@ -281,7 +308,7 @@ export function createServer(app: App) {
         ${page > 1 ? html`<a class="btn ghost" href="${qs(page - 1)}">Plus récent</a>` : ""}
         ${rows.length > PAGE ? html`<a class="btn ghost" href="${qs(page + 1)}">Plus ancien</a>` : ""}
       </nav>`;
-    return c.html(layout({ title: "Journal", path: "/journal", paused: await app.repo.settings.get("paused", false), body }));
+    return c.html(layout({ title: "Journal", path: "/journal", paused: await app.repo.settings.get("paused", false), body, user: c.get("user") }));
   });
 
   // ── Opportunités ────────────────────────────────────────────────────────────
@@ -310,7 +337,7 @@ export function createServer(app: App) {
               )}</tbody></table></div>`
           : html`<p class="empty">Aucune opportunité pour l'instant.</p>`}
       </section>`;
-    return c.html(layout({ title: "Opportunités", path: "/opportunites", paused: await app.repo.settings.get("paused", false), body }));
+    return c.html(layout({ title: "Opportunités", path: "/opportunites", paused: await app.repo.settings.get("paused", false), body, user: c.get("user") }));
   });
 
   return web;

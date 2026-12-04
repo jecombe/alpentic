@@ -41,7 +41,9 @@ describe("migrations Drizzle", () => {
     const legacy = await legacyDatabase();
     const { db, close } = createDb(legacy.url);
     try {
-      assert.deepEqual(await migrate(db), ["0000_init (base existante reprise)"]);
+      const applied = await migrate(db);
+      assert.equal(applied[0], "0000_init (base existante reprise)");
+      assert.equal(applied.length, 2, "puis les migrations suivantes (commerciaux)");
       assert.deepEqual(await migrate(db), [], "rien n'est rejoué au démarrage suivant");
       const repo = makeRepo(db);
       const [l] = await db.select().from(leads).where(eq(leads.siret, "12345678900012"));

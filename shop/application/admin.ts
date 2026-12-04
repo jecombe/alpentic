@@ -57,6 +57,19 @@ export async function createQuote(d: Deps, me: User | null, input: QuoteInput): 
   if (!customer) throw new ShopError("not_found");
   const offer = await d.repos.offers.byId(q.offerId);
   if (!offer) throw new ShopError("offer_unavailable");
+  return placeQuote(d, admin.id, customer, offer, q);
+}
+
+// Crée la commande « en attente d'acompte » et prévient le client. Commun aux devis de Jérémy
+// et à ceux des commerciaux (shop/application/sales.ts).
+export async function placeQuote(
+  d: Deps,
+  actorId: string,
+  customer: User,
+  offer: Offer,
+  q: ReturnType<typeof validateQuote>,
+  auditData: Record<string, unknown> = {},
+): Promise<Order> {
   const order = await d.tx(async (repos) => {
     const settings = await repos.settings.get();
     const now = d.clock.now();
@@ -82,7 +95,7 @@ export async function createQuote(d: Deps, me: User | null, input: QuoteInput): 
       termsAcceptedAt: null,
       withdrawalWaiverAt: null,
     });
-    await repos.audit.record({ actorId: admin.id, orderId: o.id, action: "order.quoted", data: { offer: offer.slug, priceCents: q.priceCents, depositPct: q.depositPct } });
+    await repos.audit.record({ actorId, orderId: o.id, action: "order.quoted", data: { offer: offer.slug, priceCents: q.priceCents, depositPct: q.depositPct, ...auditData } });
     return o;
   });
   const s = split(q.priceCents, order.vatRate, q.depositPct);

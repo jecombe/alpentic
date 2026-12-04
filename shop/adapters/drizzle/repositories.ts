@@ -347,6 +347,15 @@ export function drizzleRepos(db: Executor): Repos {
           at: r.at,
         }));
       },
+      async orderIdsBy(actorId, action) {
+        const n = num(actorId);
+        if (n === null) return [];
+        const rows = await db
+          .selectDistinct({ orderId: t.audit.orderId })
+          .from(t.audit)
+          .where(and(eq(t.audit.actorId, n), eq(t.audit.action, action)));
+        return rows.filter((r) => r.orderId !== null).map((r) => String(r.orderId));
+      },
     },
 
     events: {

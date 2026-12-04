@@ -4,6 +4,7 @@ import Stripe from "stripe";
 import { createDb, runMigrations, type Db } from "./adapters/drizzle/client.ts";
 import * as schema from "./adapters/drizzle/schema.ts";
 import { drizzleRepos, drizzleTransactor } from "./adapters/drizzle/repositories.ts";
+import { drizzleSalesTeam } from "./adapters/drizzle/sales-team.ts";
 import { consoleMailer, resendMailer } from "./adapters/mail/resend.ts";
 import { memoryRateLimiter } from "./adapters/security/rate-limiter.ts";
 import { scryptHasher } from "./adapters/security/scrypt.ts";
@@ -47,6 +48,7 @@ function build(): Container {
     clock: systemClock,
     // 10 essais par quart d'heure et par clé (adresse e-mail, IP…)
     limiter: memoryRateLimiter(10, 15 * 60e3),
+    sales: drizzleSalesTeam(db),
     config: {
       baseUrl: (env.PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, ""),
       adminEmails,

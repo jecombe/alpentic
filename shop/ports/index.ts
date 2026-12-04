@@ -6,6 +6,7 @@ import type { Offer, OfferInput } from "../domain/offer.ts";
 import type { DomainMode, Order, OrderStatus, PaymentKind } from "../domain/order.ts";
 import type { Payment, PaymentEvent, PaymentStatus } from "../domain/payment.ts";
 import type { Settings } from "../domain/settings.ts";
+import type { Quoter } from "../domain/sales.ts";
 import type { CustomerKind, Locale, Profile, Role, User } from "../domain/user.ts";
 
 // ── Persistance ───────────────────────────────────────────────
@@ -113,6 +114,8 @@ export type AuditEntry = { actorId: string | null; orderId: string | null; actio
 export interface AuditLog {
   record(e: AuditEntry): Promise<void>;
   forOrder(orderId: string): Promise<(AuditEntry & { at: Date })[]>;
+  // Commandes sur lesquelles cette personne a fait cette action (ex. les devis d'un commercial)
+  orderIdsBy(actorId: string, action: string): Promise<string[]>;
 }
 
 // Webhooks déjà traités : true si l'événement est nouveau
@@ -173,6 +176,12 @@ export type WebhookParser = (rawBody: string, signature: string) => PaymentEvent
 
 export type Mail = { to: string; subject: string; text: string; replyTo?: string };
 
+// L'équipe commerciale, gérée dans le tableau de bord de prospection (même base, schéma public).
+// null si personne n'a le droit de faire des devis avec cette adresse (ou s'il est désactivé).
+export interface SalesTeam {
+  quoterByEmail(email: string): Promise<Quoter | null>;
+}
+
 export interface Mailer {
   send(m: Mail): Promise<void>;
 }
@@ -202,6 +211,7 @@ export type Deps = {
   mailer: Mailer;
   clock: Clock;
   limiter: RateLimiter;
+  sales: SalesTeam;
   config: AppConfig;
 };
 

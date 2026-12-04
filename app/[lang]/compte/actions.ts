@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import * as auth from "@/shop/application/auth";
 import * as orders from "@/shop/application/orders";
 import { updateProfile } from "@/shop/application/profile";
+import { createSellerQuote } from "@/shop/application/sales";
+import { parseEur } from "@/shop/domain/money";
 import { sendClientMessage } from "@/shop/application/messages";
 import { bookCall, cancelBookingByClient } from "@/shop/application/bookings";
 import type { BookingFormat } from "@/shop/domain/booking";
@@ -172,4 +174,22 @@ export async function cancelBookingAction(l: Locale, id: string, _: FormState): 
   if (!r.ok) return r.state;
   revalidatePath(lp(l, "/compte"));
   return { ok: shopText(l).book.status.cancelled, at: Date.now() };
+}
+
+// Devis d'un commercial : le cas d'usage vérifie son droit, le prix et le client
+export async function createSellerQuoteAction(_: FormState, fd: FormData): Promise<FormState> {
+  const prospect = Number(str(fd, "prospectId"));
+  const r = await attempt("fr", async () =>
+    createSellerQuote(await shop(), await getUser(), {
+      customerEmail: str(fd, "customerEmail"),
+      offerId: str(fd, "offerId"),
+      projectName: str(fd, "projectName"),
+      brief: str(fd, "brief"),
+      priceCents: parseEur(str(fd, "price")) ?? -1,
+      prospectId: Number.isInteger(prospect) && prospect > 0 ? prospect : undefined,
+    }),
+  );
+  if (!r.ok) return r.state;
+  revalidatePath("/compte/devis");
+  redirect(`/compte/devis?cree=${encodeURIComponent(r.value.number)}`);
 }

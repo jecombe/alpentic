@@ -32,7 +32,9 @@ export type ErrorCode =
   | "message_too_long"
   | "invalid_launch"
   | "invalid_agenda"
-  | "slot_unavailable";
+  | "slot_unavailable"
+  | "price_below_offer"
+  | "customer_not_found";
 
 export class ShopError extends Error {
   readonly code: ErrorCode;

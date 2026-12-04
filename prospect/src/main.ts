@@ -5,7 +5,7 @@ import { createDb, migrate } from "./db/index.ts";
 import { makeRepo } from "./db/repo.ts";
 import { askClaude } from "./ai/claude.ts";
 import { smtpMailer } from "./mail/send.ts";
-import { createBot } from "./bot/index.ts";
+import { SELLER_COMMANDS, createBot } from "./bot/index.ts";
 import { makeRunner, schedule } from "./jobs/runner.ts";
 import { createServer } from "./web/server.ts";
 
@@ -22,7 +22,7 @@ const app: App = {
   config,
   ai: (req) => askClaude(claude, req),
   mailer: smtpMailer(config),
-  notify: { text: async () => {}, draftCard: async () => {}, opportunity: async () => {} },
+  notify: { text: async () => {}, draftCard: async () => {}, opportunity: async () => {}, direct: async () => {} },
 };
 
 const runJob = makeRunner(app);
@@ -30,7 +30,9 @@ const { bot, notifier } = createBot(app, runJob);
 app.notify = notifier;
 
 const crons = schedule(app, runJob);
-const server = serve({ fetch: createServer(app).fetch, port: config.PORT });
+// Le nom du bot sert aux liens d'invitation des commerciaux (t.me/<bot>?start=…)
+const botUsername = () => (bot.isInited() ? bot.botInfo.username : undefined);
+const server = serve({ fetch: createServer(app, { botUsername }).fetch, port: config.PORT });
 console.log(`Tableau de bord sur le port ${config.PORT}`);
 
 // Telegram indisponible ou jeton refusé : le tableau de bord reste en ligne et l'erreur est journalisée
@@ -49,6 +51,11 @@ try {
     { command: "reprendre", description: "Reprendre les tâches automatiques" },
     { command: "aide", description: "Ce que je sais faire" },
   ]);
+  await bot.init();
+  // Les commerciaux déjà liés retrouvent leurs commandes à eux dans leur conversation privée
+  for (const s of await app.repo.sellers.all()) {
+    if (s.active && s.telegram_id) await bot.api.setMyCommands(SELLER_COMMANDS, { scope: { type: "chat", chat_id: s.telegram_id } }).catch(() => {});
+  }
   bot.start({ onStart: (me) => console.log(`Bot Telegram connecté : @${me.username}`) }).catch(telegramDown);
 } catch (err) {
   await telegramDown(err);

@@ -3,14 +3,14 @@
 import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, lt, ne, notExists, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db, EventKind, Executor } from "./index.ts";
-import { drafts, events, leads, opportunities, optouts, runs, settings, type Audit, type DraftRow, type LeadRow, type LeadStatus, type OpportunityRow } from "./schema.ts";
+import { drafts, events, leads, loginTokens, opportunities, optouts, runs, sellers, settings, type Audit, type DraftRow, type LeadRow, type LeadStatus, type OpportunityRow, type SalesStage, type SellerRow } from "./schema.ts";
 
 const now = sql`now()`;
 const daysAgo = (days: number) => sql`now() - make_interval(days => ${days})`;
 const startOfDay = sql`date_trunc('day', now())`;
 
 export type NewLead = Pick<typeof leads.$inferInsert, "siret" | "name" | "legal_name" | "naf" | "commune_code" | "commune" | "address" | "opened_on" | "source">;
-export type EventRow = { id: number; at: Date; kind: string; lead_id: number | null; message: string; lead_name: string | null };
+export type EventRow = { id: number; at: Date; kind: string; lead_id: number | null; message: string; lead_name: string | null; seller_name?: string | null };
 export type ResearchUpdate = {
   status: LeadStatus;
   score: number;
@@ -26,8 +26,22 @@ export type ResearchUpdate = {
 function eventsRepo(db: Executor) {
   const withLeadName = { id: events.id, at: events.at, kind: events.kind, lead_id: events.lead_id, message: events.message, lead_name: leads.name };
   return {
-    async log(kind: EventKind, message: string, ref: { leadId?: number; opportunityId?: number; data?: Record<string, unknown> } = {}) {
-      await db.insert(events).values({ kind, message, lead_id: ref.leadId ?? null, opportunity_id: ref.opportunityId ?? null, data: ref.data ?? {} });
+    async log(kind: EventKind, message: string, ref: { leadId?: number; opportunityId?: number; sellerId?: number; data?: Record<string, unknown> } = {}) {
+      await db.insert(events).values({ kind, message, lead_id: ref.leadId ?? null, opportunity_id: ref.opportunityId ?? null, seller_id: ref.sellerId ?? null, data: ref.data ?? {} });
+    },
+    // Ce qu'un commercial a fait, le plus récent en haut
+    async forSeller(sellerId: number, limit: number): Promise<EventRow[]> {
+      return db.select(withLeadName).from(events).leftJoin(leads, eq(leads.id, events.lead_id)).where(eq(events.seller_id, sellerId)).orderBy(desc(events.at)).limit(limit);
+    },
+    // Notes laissées sur un prospect, avec leur auteur
+    async notes(leadId: number, limit: number) {
+      return db
+        .select({ at: events.at, message: events.message, seller_name: sellers.name })
+        .from(events)
+        .leftJoin(sellers, eq(sellers.id, events.seller_id))
+        .where(and(eq(events.lead_id, leadId), eq(events.kind, "lead.note")))
+        .orderBy(desc(events.at))
+        .limit(limit);
     },
     async recent(limit: number): Promise<EventRow[]> {
       return db.select(withLeadName).from(events).leftJoin(leads, eq(leads.id, events.lead_id)).orderBy(desc(events.at)).limit(limit);
@@ -44,8 +58,9 @@ function eventsRepo(db: Executor) {
     },
     async forLead(leadId: number, limit: number): Promise<EventRow[]> {
       const rows = await db
-        .select({ id: events.id, at: events.at, kind: events.kind, lead_id: events.lead_id, message: events.message })
+        .select({ id: events.id, at: events.at, kind: events.kind, lead_id: events.lead_id, message: events.message, seller_name: sellers.name })
         .from(events)
+        .leftJoin(sellers, eq(sellers.id, events.seller_id))
         .where(eq(events.lead_id, leadId))
         .orderBy(desc(events.at))
         .limit(limit);
@@ -177,6 +192,10 @@ function leadsRepo(db: Executor) {
     async setStatus(id: number, status: LeadStatus) {
       await db.update(leads).set({ status, ...touch }).where(eq(leads.id, id));
     },
+    // Après un envoi : « contacté », sans faire reculer un prospect qui a déjà répondu ou signé
+    async markContacted(id: number) {
+      await db.update(leads).set({ status: "contacted", ...touch }).where(and(eq(leads.id, id), inArray(leads.status, ["new", "qualified", "draft_ready"])));
+    },
     // Nouvelle étude demandée, sauf pour un prospect déjà en relation
     async resetForResearch(id: number) {
       await db
@@ -217,8 +236,10 @@ function leadsRepo(db: Executor) {
         .orderBy(sql`${leads.score} DESC NULLS LAST`)
         .limit(limit);
     },
-    async search(f: { status?: LeadStatus; commune?: string; q?: string; limit: number; offset: number }): Promise<LeadRow[]> {
+    async search(f: { status?: LeadStatus; commune?: string; q?: string; seller?: number | "libre"; limit: number; offset: number }): Promise<LeadRow[]> {
       const conds: SQL[] = [];
+      if (f.seller === "libre") conds.push(isNull(leads.assigned_to));
+      else if (f.seller !== undefined) conds.push(eq(leads.assigned_to, f.seller));
       if (f.status) conds.push(eq(leads.status, f.status));
       if (f.commune) conds.push(eq(leads.commune, f.commune));
       if (f.q) conds.push(or(ilike(leads.name, `%${f.q}%`), ilike(leads.legal_name, `%${f.q}%`))!);
@@ -248,6 +269,149 @@ function leadsRepo(db: Executor) {
         .from(leads)
         .where(ne(leads.status, "new"))
         .orderBy(desc(leads.updated_at))
+        .limit(limit);
+    },
+  };
+}
+
+function sellersRepo(db: Executor) {
+  return {
+    async create(name: string, inviteHash: string, inviteExpires: Date): Promise<SellerRow> {
+      const [row] = await db.insert(sellers).values({ name, invite_hash: inviteHash, invite_expires_at: inviteExpires }).returning();
+      return row!;
+    },
+    async byId(id: number): Promise<SellerRow | null> {
+      const [row] = await db.select().from(sellers).where(eq(sellers.id, id));
+      return row ?? null;
+    },
+    async byTelegram(telegramId: number): Promise<SellerRow | null> {
+      const [row] = await db.select().from(sellers).where(eq(sellers.telegram_id, telegramId));
+      return row ?? null;
+    },
+    async byEmail(email: string): Promise<SellerRow | null> {
+      const [row] = await db.select().from(sellers).where(eq(sellers.email, email.toLowerCase()));
+      return row ?? null;
+    },
+    async all(): Promise<SellerRow[]> {
+      return db.select().from(sellers).orderBy(desc(sellers.active), asc(sellers.name));
+    },
+    // Nouveau lien d'invitation : l'ancien compte Telegram est délié (téléphone perdu, mauvais compte…)
+    async resetInvite(id: number, inviteHash: string, inviteExpires: Date) {
+      await db
+        .update(sellers)
+        .set({ invite_hash: inviteHash, invite_expires_at: inviteExpires, telegram_id: null, telegram_username: null, linked_at: null })
+        .where(eq(sellers.id, id));
+    },
+    // Le lien ne sert qu'une fois, avant expiration, pour un compte actif pas encore lié
+    async linkByInvite(inviteHash: string, telegramId: number, username: string | null): Promise<SellerRow | null> {
+      const [row] = await db
+        .update(sellers)
+        .set({ telegram_id: telegramId, telegram_username: username, invite_hash: null, invite_expires_at: null, linked_at: now, last_seen_at: now })
+        .where(and(eq(sellers.invite_hash, inviteHash), gt(sellers.invite_expires_at, now), isNull(sellers.telegram_id), eq(sellers.active, true)))
+        .returning();
+      return row ?? null;
+    },
+    async update(id: number, patch: Partial<Pick<SellerRow, "active" | "rights" | "name" | "email">>) {
+      await db.update(sellers).set(patch).where(eq(sellers.id, id));
+    },
+    async seen(id: number) {
+      await db.update(sellers).set({ last_seen_at: now }).where(eq(sellers.id, id));
+    },
+    async createLogin(sellerId: number, hash: string, expires: Date) {
+      // Un seul lien valable à la fois : les précédents sont annulés
+      await db.delete(loginTokens).where(eq(loginTokens.seller_id, sellerId));
+      await db.insert(loginTokens).values({ hash, seller_id: sellerId, expires_at: expires });
+    },
+    // Consomme le lien (une fois, avant expiration) et renvoie le commercial s'il est toujours actif
+    async consumeLogin(hash: string): Promise<SellerRow | null> {
+      const [t] = await db
+        .update(loginTokens)
+        .set({ used_at: now })
+        .where(and(eq(loginTokens.hash, hash), isNull(loginTokens.used_at), gt(loginTokens.expires_at, now)))
+        .returning({ seller_id: loginTokens.seller_id });
+      if (!t) return null;
+      const [s] = await db.select().from(sellers).where(and(eq(sellers.id, t.seller_id), eq(sellers.active, true)));
+      return s ?? null;
+    },
+  };
+}
+
+export type StageCount = { stage: SalesStage | null; n: number };
+
+// Attribution des prospects aux commerciaux et étapes de vente
+function salesRepo(db: Executor) {
+  const takeable: LeadStatus[] = ["qualified", "draft_ready", "contacted", "replied"];
+  const open = sql`(${leads.stage} IS NULL OR ${leads.stage} NOT IN ('gagne', 'perdu'))`;
+  const stageOrder = sql`array_position(ARRAY['a_rappeler','rdv','devis','en_discussion','a_contacter','injoignable','gagne','perdu']::text[], ${leads.stage})`;
+  return {
+    // Prise atomique : deux commerciaux qui appuient en même temps, un seul l'obtient
+    async take(leadId: number, sellerId: number): Promise<LeadRow | null> {
+      const [row] = await db
+        .update(leads)
+        .set({ assigned_to: sellerId, assigned_at: now, stage: "a_contacter", stage_at: now, updated_at: now })
+        .where(and(eq(leads.id, leadId), isNull(leads.assigned_to), inArray(leads.status, takeable)))
+        .returning();
+      return row ?? null;
+    },
+    // Attribution par l'admin (ou retrait si sellerId est null)
+    async assign(leadId: number, sellerId: number | null) {
+      await db
+        .update(leads)
+        .set(
+          sellerId === null
+            ? { assigned_to: null, assigned_at: null, stage: null, stage_at: null, updated_at: now }
+            : { assigned_to: sellerId, assigned_at: now, stage: sql`coalesce(${leads.stage}, 'a_contacter')`, stage_at: sql`coalesce(${leads.stage_at}, now())`, updated_at: now },
+        )
+        .where(eq(leads.id, leadId));
+    },
+    async setStage(leadId: number, stage: SalesStage, status: LeadStatus) {
+      await db.update(leads).set({ stage, stage_at: now, status, updated_at: now }).where(eq(leads.id, leadId));
+    },
+    // Libère tous les prospects en cours d'un commercial (départ, désactivation)
+    async releaseAll(sellerId: number): Promise<number> {
+      const rows = await db
+        .update(leads)
+        .set({ assigned_to: null, assigned_at: null, stage: null, stage_at: null, updated_at: now })
+        .where(and(eq(leads.assigned_to, sellerId), open))
+        .returning({ id: leads.id });
+      return rows.length;
+    },
+    // Le portefeuille : d'abord ce qui demande une action (à rappeler, RDV, devis), les clos à la fin
+    async portfolio(sellerId: number, opts: { stage?: SalesStage; withClosed?: boolean } = {}): Promise<LeadRow[]> {
+      return db
+        .select()
+        .from(leads)
+        .where(and(eq(leads.assigned_to, sellerId), opts.stage ? eq(leads.stage, opts.stage) : opts.withClosed ? undefined : open))
+        .orderBy(stageOrder, desc(leads.stage_at));
+    },
+    // Prospects libres, prêts à être pris : les mieux notés d'abord
+    async available(limit: number): Promise<LeadRow[]> {
+      return db
+        .select()
+        .from(leads)
+        .where(and(isNull(leads.assigned_to), inArray(leads.status, takeable)))
+        .orderBy(sql`${leads.score} DESC NULLS LAST`, desc(leads.updated_at))
+        .limit(limit);
+    },
+    async countsByStage(sellerId: number): Promise<StageCount[]> {
+      return db.select({ stage: leads.stage, n: count() }).from(leads).where(eq(leads.assigned_to, sellerId)).groupBy(leads.stage);
+    },
+    // Pour la page Équipe : les étapes de chaque commercial
+    async countsBySeller(): Promise<{ seller_id: number; stage: SalesStage | null; n: number }[]> {
+      const rows = await db
+        .select({ seller_id: leads.assigned_to, stage: leads.stage, n: count() })
+        .from(leads)
+        .where(isNotNull(leads.assigned_to))
+        .groupBy(leads.assigned_to, leads.stage);
+      return rows as { seller_id: number; stage: SalesStage | null; n: number }[];
+    },
+    async pendingDrafts(sellerId: number, limit: number) {
+      return db
+        .select({ id: drafts.id })
+        .from(drafts)
+        .innerJoin(leads, eq(leads.id, drafts.lead_id))
+        .where(and(eq(drafts.status, "pending"), eq(leads.assigned_to, sellerId)))
+        .orderBy(sql`${drafts.kind} = 'followup' DESC`, sql`${leads.score} DESC NULLS LAST`)
         .limit(limit);
     },
   };
@@ -441,6 +605,8 @@ export function makeRepo(db: Db) {
     runs: runsRepo(db),
     settings: settingsRepo(db),
     optouts: optoutsRepo(db),
+    sellers: sellersRepo(db),
+    sales: salesRepo(db),
     stats: statsRepo(db),
     async ping() {
       await db.execute(sql`SELECT 1`);

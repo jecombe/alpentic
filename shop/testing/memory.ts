@@ -19,6 +19,7 @@ import type {
   PaymentGateway,
   RateLimiter,
   Repos,
+  SalesTeam,
   TokenPurpose,
   TokenService,
 } from "../ports/index.ts";
@@ -266,6 +267,9 @@ export function memoryRepos(clock: Clock): { repos: Repos; state: State; tx: Dep
       async forOrder(oid) {
         return s.audit.filter((a) => a.orderId === oid);
       },
+      async orderIdsBy(actorId, action) {
+        return [...new Set(s.audit.filter((a) => a.actorId === actorId && a.action === action && a.orderId !== null).map((a) => a.orderId!))];
+      },
     },
     events: {
       async claim(eid) {
@@ -377,6 +381,15 @@ export class FakeLimiter implements RateLimiter {
   }
 }
 
+// Équipe commerciale de test : adresse → nom des commerciaux qui ont le droit « devis »
+export class FakeSalesTeam implements SalesTeam {
+  quoters = new Map<string, string>();
+  async quoterByEmail(email: string) {
+    const name = this.quoters.get(email.trim().toLowerCase());
+    return name ? { name } : null;
+  }
+}
+
 export const testConfig: AppConfig = { baseUrl: "https://alpentic.test", adminEmails: ["jeremy@alpentic.test"], notifyEmail: "jeremy@alpentic.test" };
 
 export function testDeps(overrides: Partial<Deps> = {}) {
@@ -386,6 +399,7 @@ export function testDeps(overrides: Partial<Deps> = {}) {
   const mailer = new FakeMailer();
   const tokens = fakeTokens();
   const limiter = new FakeLimiter();
+  const sales = new FakeSalesTeam();
   const deps: Deps = {
     repos: mem.repos,
     tx: mem.tx,
@@ -395,8 +409,9 @@ export function testDeps(overrides: Partial<Deps> = {}) {
     mailer,
     clock,
     limiter,
+    sales,
     config: testConfig,
     ...overrides,
   };
-  return { deps, mem, clock, gateway, mailer, tokens, limiter };
+  return { deps, mem, clock, gateway, mailer, tokens, limiter, sales };
 }

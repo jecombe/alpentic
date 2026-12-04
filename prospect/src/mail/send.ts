@@ -52,7 +52,7 @@ export async function sendApprovedDraft(app: App, draftId: number): Promise<Send
       text: composeBody(draft.body, app.config.SIGNATURE),
     });
     await app.repo.drafts.markSent(draftId, messageId);
-    await app.repo.leads.setStatus(lead.id, "contacted");
+    await app.repo.leads.markContacted(lead.id);
     await app.repo.events.log("mail.sent", `E-mail envoyé à ${lead.name} (${lead.email})`, { leadId: lead.id, data: { draftId, kind: draft.kind } });
     return { ok: true, to: lead.email! };
   } catch (err) {

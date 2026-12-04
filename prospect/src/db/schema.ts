@@ -6,6 +6,48 @@ import { bigint, bigserial, boolean, check, date, foreignKey, index, integer, js
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 
+// Étapes de vente d'un prospect pris par un commercial (voir src/sales/domain.ts)
+export const SALES_STAGES = ["a_contacter", "injoignable", "a_rappeler", "en_discussion", "rdv", "devis", "gagne", "perdu"] as const;
+export type SalesStage = (typeof SALES_STAGES)[number];
+
+export const SELLER_RIGHTS = ["prendre", "envoyer", "devis", "etude", "opportunites"] as const;
+export type SellerRight = (typeof SELLER_RIGHTS)[number];
+
+// Commerciaux : un compte lié à un compte Telegram par un lien d'invitation à usage unique
+export const sellers = pgTable(
+  "sellers",
+  {
+    id: serial().primaryKey(),
+    name: text().notNull(),
+    telegram_id: bigint({ mode: "number" }).unique("sellers_telegram_id_key"),
+    telegram_username: text(),
+    active: boolean().notNull().default(true),
+    // Adresse de son compte sur le site (devis) ; unique, en minuscules
+    email: text().unique("sellers_email_key"),
+    // Droits donnés par l'admin (voir SELLER_RIGHTS dans src/sales/domain.ts)
+    rights: text().array().$type<SellerRight[]>().notNull().default(sql`ARRAY['prendre']::text[]`),
+    // Empreinte SHA-256 du lien d'invitation : le lien lui-même n'est jamais stocké
+    invite_hash: text().unique("sellers_invite_hash_key"),
+    invite_expires_at: ts("invite_expires_at"),
+    linked_at: ts("linked_at"),
+    last_seen_at: ts("last_seen_at"),
+    created_at: ts("created_at").notNull().defaultNow(),
+  },
+);
+
+// Liens de connexion au tableau de bord, demandés par /connexion : 10 minutes, une seule fois
+export const loginTokens = pgTable(
+  "login_tokens",
+  {
+    hash: text().primaryKey(),
+    seller_id: integer().notNull(),
+    expires_at: ts("expires_at").notNull(),
+    used_at: ts("used_at"),
+    created_at: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [foreignKey({ name: "login_tokens_seller_id_fkey", columns: [t.seller_id], foreignColumns: [sellers.id] }).onDelete("cascade")],
+);
+
 export const LEAD_STATUSES = ["new", "qualified", "discarded", "draft_ready", "contacted", "replied", "won", "lost", "do_not_contact"] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
@@ -44,12 +86,20 @@ export const leads = pgTable(
     triage: integer(),
     triage_reason: text(),
     triaged_at: ts("triaged_at"),
+    // Suivi commercial : qui s'en occupe, et où il en est
+    assigned_to: integer(),
+    assigned_at: ts("assigned_at"),
+    stage: text({ enum: SALES_STAGES }),
+    stage_at: ts("stage_at"),
   },
   (t) => [
     check("leads_status_check", sql`${t.status} IN ('new','qualified','discarded','draft_ready','contacted','replied','won','lost','do_not_contact')`),
     uniqueIndex("leads_siren_key").on(t.siren).where(sql`${t.siren} IS NOT NULL`),
     index("leads_status_idx").on(t.status),
     index("leads_score_idx").on(t.score.desc().nullsLast()),
+    foreignKey({ name: "leads_assigned_to_fkey", columns: [t.assigned_to], foreignColumns: [sellers.id] }).onDelete("set null"),
+    check("leads_stage_check", sql`${t.stage} IS NULL OR ${t.stage} IN ('a_contacter','injoignable','a_rappeler','en_discussion','rdv','devis','gagne','perdu')`),
+    index("leads_assigned_idx").on(t.assigned_to),
     index("leads_new_triage_idx").on(t.triage.desc().nullsLast()).where(sql`${t.status} = 'new'`),
   ],
 );
@@ -114,12 +164,16 @@ export const events = pgTable(
     kind: text().notNull(),
     lead_id: integer(),
     opportunity_id: integer(),
+    // Le commercial à l'origine de l'action, s'il y en a un
+    seller_id: integer(),
     message: text().notNull(),
     data: jsonb().$type<Record<string, unknown>>().notNull().default({}),
   },
   (t) => [
     foreignKey({ name: "events_lead_id_fkey", columns: [t.lead_id], foreignColumns: [leads.id] }).onDelete("set null"),
     foreignKey({ name: "events_opportunity_id_fkey", columns: [t.opportunity_id], foreignColumns: [opportunities.id] }).onDelete("set null"),
+    foreignKey({ name: "events_seller_id_fkey", columns: [t.seller_id], foreignColumns: [sellers.id] }).onDelete("set null"),
+    index("events_seller_idx").on(t.seller_id),
     index("events_at_idx").on(t.at.desc().nullsFirst()), index("events_lead_idx").on(t.lead_id),
   ],
 );
@@ -153,4 +207,5 @@ export const settings = pgTable("settings", {
 
 export type LeadRow = typeof leads.$inferSelect;
 export type DraftRow = typeof drafts.$inferSelect;
+export type SellerRow = typeof sellers.$inferSelect;
 export type OpportunityRow = typeof opportunities.$inferSelect;

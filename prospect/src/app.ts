@@ -23,6 +23,8 @@ export type Notifier = {
   text(html: string): Promise<void>;
   draftCard(draftId: number): Promise<void>;
   opportunity(opportunityId: number): Promise<void>;
+  // Message privé à une personne (un commercial), hors du groupe
+  direct(telegramId: number, html: string): Promise<void>;
 };
 
 export type App = {
@@ -34,4 +36,4 @@ export type App = {
 };
 
 // Lignes de la base, typées par le schéma Drizzle
-export type { DraftRow, LeadRow } from "./db/schema.ts";
+export type { DraftRow, LeadRow, SellerRow } from "./db/schema.ts";

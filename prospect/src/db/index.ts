@@ -68,6 +68,11 @@ export type EventKind =
   | "opportunity.new"
   | "digest"
   | "chat"
+  | "lead.assigned"
+  | "lead.released"
+  | "lead.stage"
+  | "lead.note"
+  | "seller"
   | "error";
 
 export { schema };

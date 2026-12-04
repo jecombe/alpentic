@@ -1,6 +1,10 @@
 import { html, raw } from "hono/html";
 import type { HtmlEscapedString } from "hono/utils/html";
 import { nafLabel } from "../naf.ts";
+import type { SellerRow } from "../db/schema.ts";
+import { STAGE } from "../sales/domain.ts";
+
+export type WebUser = { kind: "admin" } | { kind: "seller"; seller: SellerRow };
 
 type H = HtmlEscapedString | Promise<HtmlEscapedString>;
 
@@ -41,6 +45,11 @@ export const EVENT_LABEL: Record<string, string> = {
   "opportunity.new": "Opportunité",
   digest: "Résumé",
   chat: "Telegram",
+  "lead.assigned": "Pris en charge",
+  "lead.released": "Libéré",
+  "lead.stage": "Étape",
+  "lead.note": "Note",
+  seller: "Équipe",
   error: "Erreur",
 };
 
@@ -63,16 +72,36 @@ export const statusPill = (s: string) => {
   return html`<span class="pill ${st.tone}">${st.label}</span>`;
 };
 
+export const stagePill = (s: string | null) => {
+  if (!s || !(s in STAGE)) return html`<span class="pill muted">Libre</span>`;
+  const st = STAGE[s as keyof typeof STAGE];
+  return html`<span class="pill ${st.tone}">${st.emoji} ${st.label}</span>`;
+};
+
 export const activity = nafLabel;
 
-const NAV = [
+const ADMIN_NAV = [
   ["/", "Accueil"],
   ["/prospects", "Prospects"],
+  ["/equipe", "Équipe"],
   ["/journal", "Journal"],
   ["/opportunites", "Opportunités"],
 ] as const;
 
-export function layout(opts: { title: string; path: string; paused?: boolean; body: H }) {
+function navFor(user: WebUser | undefined, siteUrl?: string): (readonly [string, string])[] {
+  if (!user || user.kind === "admin") return [...ADMIN_NAV];
+  const r = user.seller.rights;
+  return [
+    ["/mes", "Mes prospects"],
+    ...(r.includes("prendre") ? [["/a-prendre", "À prendre"] as const] : []),
+    ...(r.includes("opportunites") ? [["/opportunites", "Opportunités"] as const] : []),
+    ...(r.includes("devis") && siteUrl ? [[`${siteUrl}/compte/devis`, "Devis ↗"] as const] : []),
+  ];
+}
+
+export function layout(opts: { title: string; path: string; paused?: boolean; body: H; user?: WebUser; siteUrl?: string }) {
+  const nav = navFor(opts.user, opts.siteUrl);
+  const seller = opts.user?.kind === "seller" ? opts.user.seller : null;
   return html`<!doctype html>
 <html lang="fr">
 <head>
@@ -88,10 +117,10 @@ export function layout(opts: { title: string; path: string; paused?: boolean; bo
 <header class="top">
   <a class="brand" href="/">alpentic <span>prospection</span></a>
   <nav aria-label="Sections">
-    ${NAV.map(([href, label]) => html`<a href="${href}" ${(href === "/" ? opts.path === "/" : opts.path.startsWith(href)) ? raw('aria-current="page"') : ""}>${label}</a>`)}
+    ${nav.map(([href, label]) => html`<a href="${href}" ${(href === "/" ? opts.path === "/" : opts.path.startsWith(href)) ? raw('aria-current="page"') : ""}>${label}</a>`)}
   </nav>
   <div class="state">
-    ${opts.paused === undefined ? "" : opts.paused ? html`<span class="pill muted">En pause</span>` : html`<span class="pill live"><i></i>Actif</span>`}
+    ${seller ? html`<span class="muted">${seller.name}</span>` : opts.paused === undefined ? "" : opts.paused ? html`<span class="pill muted">En pause</span>` : html`<span class="pill live"><i></i>Actif</span>`}
     <form method="post" action="/logout"><button class="link">Sortir</button></form>
   </div>
 </header>
@@ -113,6 +142,25 @@ export function loginPage(error?: string) {
   <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
   ${error ? html`<p class="error" role="alert">${error}</p>` : ""}
   <button class="btn">Entrer</button>
+  <p class="muted small">Commercial ? Écris <b>/connexion</b> au bot Telegram : il t'envoie un lien pour entrer.</p>
+</form>
+</body></html>`;
+}
+
+// Page intermédiaire du lien de connexion : le jeton n'est utilisé qu'à l'appui sur le bouton
+export function magicPage(token: string) {
+  return html`<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Connexion · Prospection Alpentic</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,300..700&display=swap">
+<style>${raw(CSS)}</style></head>
+<body class="login">
+<form method="post" action="/connexion/${token}" class="card login-card">
+  <p class="brand">alpentic <span>prospection</span></p>
+  <p>Ton lien de connexion est prêt.</p>
+  <button class="btn">Se connecter</button>
+  <p class="muted small">Le lien ne sert qu'une fois. Tu resteras connecté 14 jours sur cet appareil.</p>
 </form>
 </body></html>`;
 }
@@ -199,5 +247,33 @@ dl.facts dd{margin:0;overflow-wrap:anywhere}
 .error{color:var(--red);margin:0}
 .obs{margin:0;padding-left:1.1rem}
 .obs li+li{margin-top:.3rem}
+.small{font-size:.85rem}
+.actions{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.actions form{margin:0}
+.btn.sm{min-height:2.3rem;padding:.4rem .9rem;font-size:.9rem}
+.btn.danger{background:transparent;color:var(--red);box-shadow:inset 0 0 0 1px rgb(255 123 107/.4)}
+.btn[aria-pressed=true],.btn.ghost[aria-pressed=true]{background:var(--chalk);color:var(--ink);font-weight:600}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.stages{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.5rem}
+.stages .btn{width:100%;font-weight:500}
+.leads{list-style:none;margin:0;padding:0;display:grid;gap:.75rem}
+.leads li{background:var(--ink-2);border:1px solid var(--line);border-radius:12px;padding:1rem 1.1rem;display:grid;gap:.35rem}
+.leads .row{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.4rem 1rem}
+.leads a.name{font-weight:600;text-decoration:none;font-size:1.05rem}
+.leads a.name:hover{text-decoration:underline}
+.contact{display:flex;flex-wrap:wrap;gap:.4rem 1rem}
+.contact a{color:var(--amber);text-decoration:none;overflow-wrap:anywhere}
+.notice{background:rgb(255 177 59/.1);border:1px solid rgb(255 177 59/.35);border-radius:12px;padding:1rem 1.1rem;margin-bottom:1rem}
+.copy{font-family:"Geist Mono",ui-monospace,monospace;font-size:.85rem;background:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.7rem .8rem;overflow-wrap:anywhere;user-select:all}
+.checks{display:grid;gap:.6rem;margin:0 0 1rem;padding:0;border:0}
+.checks label{display:grid;grid-template-columns:auto 1fr;gap:.1rem .6rem;align-items:start;cursor:pointer}
+.checks input{min-height:auto;margin-top:.3rem;accent-color:var(--amber)}
+.checks small{grid-column:2;color:var(--glacier)}
+textarea{font:inherit;color:var(--chalk);background:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.6rem .75rem;width:100%;min-height:5rem;resize:vertical}
+.field{display:flex;flex-wrap:wrap;gap:.6rem}
+.field input{flex:1;min-width:12rem}
+.tabs{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 1rem}
+.tabs a{padding:.35rem .75rem;border-radius:999px;text-decoration:none;color:var(--glacier);box-shadow:inset 0 0 0 1px var(--line);font-size:.9rem}
+.tabs a[aria-current]{background:var(--ink-3);color:var(--chalk)}
 @media(max-width:640px){.top nav{margin:0 -.4rem}.top nav a{padding:.4rem .55rem;font-size:.92rem}.hide-sm{display:none}.timeline li{grid-template-columns:1fr}}
 `;

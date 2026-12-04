@@ -46,6 +46,7 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgres://alpentic:${POSTGRES_PASSWORD}@db:5432/alpentic
+      SITE_URL: https://${SITE_DOMAIN}
       TZ: Europe/Paris
     depends_on:
       db:

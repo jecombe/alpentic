@@ -125,13 +125,43 @@ Pour donner des droits à quelqu'un, ajoute `TELEGRAM_USERS=123456789:stats+run`
 | `opportunities` | trier les opportunités |
 | `admin` | tout, y compris `/pause` et la discussion libre |
 
+### Travailler avec un commercial
+
+Un commercial a un compte lié à son Telegram. Il prend des prospects, les fait avancer avec les mots du métier, et tu vois tout en direct dans le tableau de bord.
+
+**L'ajouter**
+
+1. Tableau de bord → **Équipe** → « Ajouter un commercial » (son prénom).
+2. Le lien d'invitation s'affiche **une seule fois** (valable 7 jours, un seul usage). Envoie-le-lui : il l'ouvre, appuie sur *Démarrer* dans Telegram, et son compte est lié. Le groupe est prévenu.
+3. Sur sa fiche, coche ses droits et indique l'adresse de son compte sur le site (pour les devis).
+
+| Droit | Permet |
+|---|---|
+| Prendre des prospects | se servir dans les prospects libres (bouton 🙋 *Je prends*). Sans lui, il ne travaille que ceux que tu lui confies |
+| Envoyer les e-mails | valider, modifier ou ignorer les e-mails préparés pour **ses** prospects (ils partent de ton adresse) |
+| Faire des devis | créer sur le site, dans `/compte/devis`, des devis payables en ligne pour ses clients |
+| Relancer une étude | faire réétudier un de ses prospects par l'agent (consomme l'abonnement Claude) |
+| Voir les opportunités | consulter les appels d'offres et missions, en lecture seule |
+
+Sans droit particulier, il peut toujours voir ses prospects, changer leur étape, ajouter des notes et les lâcher. Il ne voit jamais les prospects d'un collègue, ni le journal, ni les réglages.
+
+**Étapes de vente** : 🆕 À contacter, 📵 Pas de réponse, ⏰ À rappeler, 💬 En discussion, 📅 RDV fixé, 📄 Devis envoyé, 🎉 Signé, ❌ Perdu. Le statut du prospect suit (contacté, a répondu, client, perdu) sans jamais reculer. Un RDV, un devis ou une signature est annoncé dans le groupe. *Ne plus contacter* enregistre l'opposition (RGPD) et écarte ses e-mails en attente.
+
+**Ses commandes Telegram** (en privé avec le bot ; s'il les tape dans le groupe, la réponse lui arrive en privé) : `/dispo`, `/mes` (`/mes tout` avec les clos), `/fiche 12`, `/brouillons`, `/stats`, `/connexion`, `/aide`.
+
+**Le site** : `/connexion` lui envoie un lien de connexion au tableau de bord (10 minutes, un seul usage, jamais dans le groupe). Il y retrouve *Mes prospects* et *À prendre*, et sur chaque fiche les mêmes boutons que dans Telegram, plus *Faire un devis* s'il a le droit.
+
+**Ses devis** : son compte client sur le site (vérifié, même adresse que sur sa fiche) ouvre `/compte/devis`. Le client doit déjà avoir un compte. Il ne peut pas descendre sous le prix de départ de l'offre, l'acompte est celui des réglages, et il ne voit que ses devis. Tu reçois un e-mail à chaque devis.
+
+**Le retirer** : *Désactiver* sur sa fiche. Il perd l'accès tout de suite (bot, tableau de bord, devis) et ses prospects en cours redeviennent libres. *Nouveau lien Telegram* délie son ancien compte (téléphone perdu).
+
 ### Développer
 
 ```bash
 cd prospect
 npm install
 docker run -d --name alpentic-pg -e POSTGRES_PASSWORD=test -p 54329:5432 postgres:18-alpine
-npm test           # 43 tests, sur une vraie base PostgreSQL
+npm test           # 86 tests, sur une vraie base PostgreSQL
 npm run typecheck
 ```
 

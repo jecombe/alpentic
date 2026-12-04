@@ -64,6 +64,8 @@ const schema = z.object({
   PORT: z.coerce.number().int().default(8080),
   DASHBOARD_PASSWORD: z.string().min(12),
   PUBLIC_URL: z.string().default("http://localhost:8080"),
+  // Le site et l'espace client : les commerciaux y font leurs devis (/compte/devis)
+  SITE_URL: z.string().default("http://localhost:3000"),
 
   // Planning (cron, heure de Paris)
   CRON_COLLECT: z.string().default("0 1 * * *"),

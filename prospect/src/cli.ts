@@ -30,7 +30,7 @@ try {
       config,
       ai: (req) => askClaude({ bin: config.CLAUDE_BIN, model: config.WRITING_MODEL, timeoutMs: config.CLAUDE_TIMEOUT_MS }, req),
       mailer: smtpMailer(config),
-      notify: { text: async () => {}, draftCard: async () => {}, opportunity: async () => {} },
+      notify: { text: async () => {}, draftCard: async () => {}, opportunity: async () => {}, direct: async () => {} },
     };
     app.notify = createBot(app, async () => ({})).notifier;
     const leadIds = process.argv.slice(3).map(Number).filter(Number.isInteger);

@@ -7,6 +7,7 @@ import { DEFAULT_AGENDA } from "../../shop/domain/booking.ts";
 import { sql } from "drizzle-orm";
 import { createDb, runMigrations, type Db } from "../../shop/adapters/drizzle/client.ts";
 import { drizzleRepos, drizzleTransactor } from "../../shop/adapters/drizzle/repositories.ts";
+import { drizzleSalesTeam } from "../../shop/adapters/drizzle/sales-team.ts";
 import { scryptHasher } from "../../shop/adapters/security/scrypt.ts";
 import { randomTokens } from "../../shop/adapters/security/tokens.ts";
 import * as auth from "../../shop/application/auth.ts";
@@ -44,8 +45,29 @@ describe("adaptateurs Drizzle (PostgreSQL)", { skip: !url && "TEST_DATABASE_URL 
       mailer,
       clock: new FakeClock(new Date()),
       limiter: new FakeLimiter(100),
+      sales: drizzleSalesTeam(db),
       config: testConfig,
     };
+  });
+
+  it("lit les droits de l'équipe commerciale dans public.sellers (table de la prospection)", async () => {
+    const team = drizzleSalesTeam(db);
+    await db.execute(sql`DROP TABLE IF EXISTS public.sellers`);
+    assert.equal(await team.quoterByEmail("simon@x.fr"), null, "sans la table, personne n'a le droit");
+    // Mêmes colonnes utiles que prospect/src/db/migrations/0001_sellers.sql
+    await db.execute(sql`CREATE TABLE public.sellers (id serial PRIMARY KEY, name text NOT NULL, email text UNIQUE, active boolean NOT NULL DEFAULT true, rights text[] NOT NULL DEFAULT ARRAY['prendre']::text[])`);
+    try {
+      await db.execute(sql`INSERT INTO public.sellers (name, email, rights, active) VALUES
+        ('Simon', 'simon@x.fr', ARRAY['prendre','devis'], true),
+        ('Paul', 'paul@x.fr', ARRAY['prendre'], true),
+        ('Parti', 'parti@x.fr', ARRAY['devis'], false)`);
+      assert.deepEqual(await team.quoterByEmail(" Simon@X.fr "), { name: "Simon" });
+      assert.equal(await team.quoterByEmail("paul@x.fr"), null, "sans le droit « devis »");
+      assert.equal(await team.quoterByEmail("parti@x.fr"), null, "désactivé");
+      assert.equal(await team.quoterByEmail("' OR 1=1 --"), null);
+    } finally {
+      await db.execute(sql`DROP TABLE public.sellers`);
+    }
   });
 
   after(async () => close?.());

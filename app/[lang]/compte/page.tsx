@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { myOrders } from "@/shop/application/orders";
+import { quoterOf } from "@/shop/application/sales";
 import { formatLabel, myUpcomingBookings } from "@/shop/application/bookings";
 import { formatSlot } from "@/shop/domain/booking";
 import { amounts } from "@/shop/domain/order";
@@ -21,12 +22,12 @@ export default async function Account({ params, searchParams }: PageProps<"/[lan
   const user = await requirePageUser(l, lp(l, "/compte"));
   const t = shopText(l);
   const d = await pageDeps();
-  const [list, upcoming] = await Promise.all([myOrders(d, user), myUpcomingBookings(d, user)]);
+  const [list, upcoming, quoter] = await Promise.all([myOrders(d, user), myUpcomingBookings(d, user), l === "fr" ? quoterOf(d, user) : null]);
   const verified = (await searchParams).verifie;
 
   return (
     <>
-      <AccountHeader l={l} user={user} title={t.orders.title} current="orders" />
+      <AccountHeader l={l} user={user} title={t.orders.title} current="orders" quoter={Boolean(quoter)} />
       <div className="space-y-3">
         {(await searchParams).rdv === "1" && <Notice tone="ok">{t.book.booked}</Notice>}
         {verified === "1" && <Notice tone="ok">{t.verify.done}</Notice>}

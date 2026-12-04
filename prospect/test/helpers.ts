@@ -40,7 +40,7 @@ export function testConfig(over: Record<string, string> = {}): Config {
   });
 }
 
-export type Recorded = { texts: string[]; cards: number[]; opportunities: number[]; mails: { to: string; subject: string; text: string }[]; aiCalls: { system: string; prompt: string; tools?: string[]; model?: string }[] };
+export type Recorded = { directs: { to: number; html: string }[]; texts: string[]; cards: number[]; opportunities: number[]; mails: { to: string; subject: string; text: string }[]; aiCalls: { system: string; prompt: string; tools?: string[]; model?: string }[] };
 
 // Une IA de test : renvoie, dans l'ordre, les réponses qu'on lui donne
 export function fakeAi(rec: Recorded, answers: unknown[]): Ai {
@@ -54,7 +54,7 @@ export function fakeAi(rec: Recorded, answers: unknown[]): Ai {
 }
 
 export function makeApp(db: Db, opts: { answers?: unknown[]; config?: Record<string, string>; mailFails?: boolean } = {}) {
-  const rec: Recorded = { texts: [], cards: [], opportunities: [], mails: [], aiCalls: [] };
+  const rec: Recorded = { directs: [], texts: [], cards: [], opportunities: [], mails: [], aiCalls: [] };
   const mailer: Mailer = {
     ready: true,
     async send(msg) {
@@ -67,6 +67,7 @@ export function makeApp(db: Db, opts: { answers?: unknown[]; config?: Record<str
     text: async (h) => void rec.texts.push(h),
     draftCard: async (id) => void rec.cards.push(id),
     opportunity: async (id) => void rec.opportunities.push(id),
+    direct: async (to, html) => void rec.directs.push({ to, html }),
   };
   const app: App = { repo: makeRepo(db), config: testConfig(opts.config), ai: fakeAi(rec, opts.answers ?? []), mailer, notify };
   return { app, rec };
