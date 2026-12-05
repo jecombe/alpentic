@@ -36,7 +36,9 @@ export type ErrorCode =
   | "price_below_offer"
   | "customer_not_found"
   | "invalid_milestones"
-  | "milestones_total";
+  | "milestones_total"
+  | "unknown_brick"
+  | "no_workflow";
 
 export class ShopError extends Error {
   readonly code: ErrorCode;
