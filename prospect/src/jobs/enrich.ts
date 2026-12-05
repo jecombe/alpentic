@@ -4,6 +4,7 @@ import { researchPrompt, researchSchema, researchSystem, type Research } from ".
 import { hasEnglishVersion, NO_ENGLISH_CLAIM } from "../sources/languages.ts";
 import { isLimitError } from "./limit.ts";
 import { stripSignature } from "../text.ts";
+import { needsFromOffer, normalizeNeeds } from "../needs.ts";
 
 // Étude des prospects : recherche web par Claude, audit, score, brouillon d'e-mail.
 // Volontairement limité à quelques prospects par nuit pour ménager l'abonnement.
@@ -73,6 +74,8 @@ export async function applyResearch(app: App, lead: LeadRow, r: Research, facts:
       phone: r.phone,
       audit: { found: r.found, observations, discard_reason: r.discard_reason },
       pagespeed: speed,
+      // Ce que l'IA a repéré, complété par l'offre conseillée ; pas de site trouvé = besoin d'un site
+      needs: normalizeNeeds([...(r.needs ?? []), ...needsFromOffer(r.offer), ...(r.found && !website ? ["site"] : [])]),
     },
     withDraft ? { subject: r.subject, body: stripSignature(r.body) } : null,
   );

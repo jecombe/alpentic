@@ -1,6 +1,7 @@
 import type { App } from "../app.ts";
 import { rewriteSchema, rewriteSystem } from "../ai/prompts.ts";
-import { esc } from "../bot/format.ts";
+import { esc, needEmojis } from "../bot/format.ts";
+import { NEED, priority } from "../needs.ts";
 
 const FOLLOWUP_AFTER_DAYS = 7;
 const MAX_CARDS = 8;
@@ -37,15 +38,37 @@ export async function sendDigest(app: App) {
   // Bons prospects sans e-mail : à appeler ou à aller voir
   const toCall = await app.repo.leads.toCall(app.config.MIN_SCORE_FOR_DIGEST, 5);
 
+  const needs = await app.repo.stats.needsLastDay();
+  const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
+
   const lines = [
-    `<b>Bonjour Jérémy.</b> Cette nuit : ${s.found} prospects trouvés, ${s.studied} étudiés, ${pending.length} brouillon${pending.length > 1 ? "s" : ""} à valider${followups ? ` (dont ${followups} relance${followups > 1 ? "s" : ""})` : ""}.`,
+    "☀️ <b>Bonjour Jérémy</b>",
+    `Cette nuit : ${plural(s.found, "trouvé")} · ${plural(s.studied, "étudié")} · ${plural(pending.length, "brouillon")} à valider${followups ? ` (dont ${plural(followups, "relance")})` : ""}`,
   ];
-  if (s.sent || s.replies) lines.push(`Hier : ${s.sent} e-mail${s.sent > 1 ? "s" : ""} envoyé${s.sent > 1 ? "s" : ""}, ${s.replies} réponse${s.replies > 1 ? "s" : ""}.`);
-  if (toCall.length) {
-    lines.push("", "<b>À appeler ou à aller voir</b> (pas d'e-mail trouvé) :");
-    for (const l of toCall) lines.push(`• ${esc(l.name)}, ${esc(l.commune ?? "")} : ${l.score}/100${l.phone ? `, ${esc(l.phone)}` : ""}`);
+  if (s.sent || s.replies) lines.push(`Hier : ${plural(s.sent, "e-mail envoyé", "e-mails envoyés")} · ${plural(s.replies, "réponse")}`);
+  const kept = needs.site + needs.automation + needs.both;
+  if (kept) {
+    lines.push(
+      "",
+      `<b>Retenus cette nuit</b>${needs.hot ? ` · 🔥 ${plural(needs.hot, "prioritaire")}` : ""}`,
+      [
+        needs.site ? `${NEED.site.emoji} ${needs.site} site` : "",
+        needs.automation ? `${NEED.automation.emoji} ${needs.automation} automatisation` : "",
+        needs.both ? `${NEED.site.emoji}${NEED.automation.emoji} ${needs.both} les deux` : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    );
   }
-  if (!pending.length && !toCall.length) lines.push("Rien à valider ce matin.");
+  if (toCall.length) {
+    lines.push("", "📞 <b>À appeler ou à aller voir</b> (pas d'e-mail trouvé)");
+    for (const l of toCall) {
+      const p = priority(l.score);
+      lines.push(`${p ? p.emoji : "•"} ${esc(l.name)}, ${esc(l.commune ?? "")} · ${l.score}/100${needEmojis(l.needs)}${l.phone ? ` · ${esc(l.phone)}` : ""}`);
+    }
+  }
+  if (!pending.length && !toCall.length) lines.push("", "Rien à valider ce matin.");
+  else if (pending.length) lines.push("", "Les brouillons suivent, du meilleur au moins bon 👇");
 
   await app.notify.text(lines.join("\n"));
   for (const d of pending) await app.notify.draftCard(d.id);

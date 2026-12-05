@@ -32,6 +32,9 @@ export const researchSchema = z.object({
   observations: z.array(z.string()).max(6).describe("constats factuels et vérifiables, une phrase chacun"),
   score: z.number().int().min(0).max(100).describe("intérêt commercial pour Alpentic"),
   offer: z.string().describe("l'offre Alpentic la plus pertinente, reprise de la liste"),
+  needs: z
+    .array(z.enum(["site", "automation"]))
+    .describe("besoins repérés : site (pas de site, site daté, lent, sans réservation…) et/ou automation (tâches faites à la main : commandes, devis, relances, questions répétitives)"),
   angle: z.string().describe("en une phrase, pourquoi les contacter maintenant"),
   discard_reason: z.string().nullable().describe("raison d'écarter ce prospect, sinon null"),
   subject: z.string().describe("objet de l'e-mail, moins de 60 caractères"),
@@ -50,9 +53,12 @@ Tu fais de la prospection pour Alpentic. On te donne un établissement tiré de 
    peuvent exister sans apparaître dans ce que tu lis. Avant d'affirmer qu'il manque quelque chose,
    vérifie autrement (pour l'anglais : ouvre /en, cherche des balises hreflang ou une page anglaise
    dans les résultats de recherche). Si tu n'as pas pu le vérifier, ne t'en sers pas comme argument.
-3. Donne un score de 0 à 100. Haut : un vrai besoin visible et une offre qui y répond. Bas : site
+3. Classe son besoin : « site » s'il lui faut un site ou un meilleur site, « automation » s'il fait à
+   la main ce qui pourrait tourner seul (commandes par téléphone, devis, relances, réponses aux
+   mêmes questions, planning), les deux si c'est le cas. Seulement ce que tu as vu.
+4. Donne un score de 0 à 100. Haut : un vrai besoin visible et une offre qui y répond. Bas : site
    récent et complet, chaîne nationale, établissement fermé ou introuvable.
-4. Rédige un premier e-mail en français, vouvoiement, 120 mots maximum. Commence par un constat
+5. Rédige un premier e-mail en français, vouvoiement, 120 mots maximum. Commence par un constat
    précis et vrai sur leur établissement, propose une seule idée concrète, finis par une question
    simple (un appel de 15 minutes). Pas de flatterie, pas de jargon, pas de lien,
    pas de promesse chiffrée inventée, pas de « j'espère que vous allez bien ».

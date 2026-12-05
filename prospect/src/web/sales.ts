@@ -11,7 +11,7 @@ import {
   addNote, assignLead, changeStage, inviteSeller, releaseLead, renewInvite, setSellerActive, setSellerEmail, setSellerRights, stopLead, takeLead,
 } from "../sales/service.ts";
 import { INVITE_DAYS } from "../sales/tokens.ts";
-import { DRAFT_STATUS, activity, fmtDate, fmtDay, layout, stagePill, statusPill, type WebUser } from "./views.ts";
+import { DRAFT_STATUS, activity, fmtDate, fmtDay, layout, stagePill, statusPill, type WebUser, needPills, priorityPill } from "./views.ts";
 import { actorOfUser } from "./guards.ts";
 import { timeline, type WebEnv } from "./server.ts";
 
@@ -103,6 +103,7 @@ export function registerSales(web: Hono<WebEnv>, app: App, opts: { botUsername?:
             (l) => html`<li>
               <div class="row"><a class="name" href="/prospects/${l.id}">${l.name}</a><span class="score ${(l.score ?? 0) >= 75 ? "hi" : ""}">${l.score ?? "—"} / 100</span></div>
               <span class="muted">${activity(l.naf)}, ${l.commune ?? ""}${l.phone || l.email ? "" : " · pas de contact trouvé"}</span>
+              <div class="badges">${priorityPill(l.score)} ${needPills(l.needs)}</div>
               ${l.offer ? html`<span>${l.offer}</span>` : ""}
               <form method="post" action="/prospects/${l.id}/prendre" class="actions"><button class="btn sm">🙋 Je prends</button></form>
             </li>`,
@@ -115,6 +116,7 @@ export function registerSales(web: Hono<WebEnv>, app: App, opts: { botUsername?:
     return html`<li>
       <div class="row"><a class="name" href="/prospects/${l.id}">${l.name}</a>${stagePill(l.stage)}</div>
       <span class="muted">${activity(l.naf)}, ${l.commune ?? ""}${l.stage_at ? ` · depuis le ${fmtDay(l.stage_at)}` : ""}</span>
+      <div class="badges">${needPills(l.needs)}</div>
       <div class="contact">
         ${l.phone ? html`<a href="${telHref(l.phone)}">📞 ${l.phone}</a>` : ""}
         ${l.email ? html`<a href="mailto:${l.email}">✉️ ${l.email}</a>` : ""}
@@ -146,6 +148,7 @@ export function registerSales(web: Hono<WebEnv>, app: App, opts: { botUsername?:
       ${takeFlash(c)}
       <p><a href="${backTo}" class="muted">← ${user.kind === "admin" ? "Prospects" : l.assigned_to ? "Mes prospects" : "À prendre"}</a></p>
       <h1>${l.name}</h1>
+      <div class="badges">${priorityPill(l.score)} ${needPills(l.needs)}</div>
       <p class="sub">${activity(l.naf)} à ${l.commune} · ${statusPill(l.status)} ${l.assigned_to ? html`· ${stagePill(l.stage)} · suivi par <b>${assignee}</b>` : ""}</p>
       <div class="grid cols">
         <div class="stack">

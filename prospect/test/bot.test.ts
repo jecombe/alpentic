@@ -51,7 +51,7 @@ function harness(answers: unknown[] = [], config?: Record<string, string>) {
 }
 
 async function pendingDraft(email = "chef@chalet.example") {
-  const leadId = await insertLead(db, { name: "Chalet <b>Étoile</b>", email, status: "draft_ready", score: 88, offer: "Site vitrine (1 290 €)", audit: ({ observations: ["Pas de version anglaise"] }) });
+  const leadId = await insertLead(db, { name: "Chalet <b>Étoile</b>", email, status: "draft_ready", score: 88, needs: ["site"], offer: "Site vitrine (1 290 €)", audit: ({ observations: ["Pas de version anglaise"] }) });
   const draftId = await insertDraft(db, { lead_id: leadId, subject: "Votre site en anglais", body: "Bonjour, …" });
   return { leadId, draftId };
 }
@@ -84,6 +84,9 @@ describe("bot Telegram", () => {
     const card = h.calls.find((c) => c.method === "sendMessage")!;
     assert.match(String(card.payload.text), /Chalet &lt;b&gt;Étoile&lt;\/b&gt;/);
     assert.match(String(card.payload.text), /Pas de version anglaise/);
+    // Badges en tête : priorité (score 88) et besoin
+    assert.match(String(card.payload.text), /^🔥 Prioritaire · 🌐 Site web/);
+    assert.match(String(card.payload.text), /✉️ <b>E-mail prêt<\/b> → carte@x\.example/);
     const buttons = JSON.stringify(card.payload.reply_markup);
     assert.match(buttons, /send:\d+/);
     const d = await getDraft(db, draftId);

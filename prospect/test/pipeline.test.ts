@@ -369,6 +369,44 @@ describe("tri avant l'analyse", () => {
   });
 });
 
+describe("besoin du prospect (site, automatisation)", () => {
+  it("se déduit de l'offre conseillée, et l'assistant « sur le site » n'est pas un besoin de site", async () => {
+    const { needsFromOffer, badgeLine, needsLabel } = await import("../src/needs.ts");
+    assert.deepEqual(needsFromOffer("Site vitrine (1 290 €)"), ["site"]);
+    assert.deepEqual(needsFromOffer("Automatisation : formulaire, devis (490 €+ par workflow)"), ["automation"]);
+    assert.deepEqual(needsFromOffer("Assistant sur le site, en français et en anglais (790 €+)"), ["automation"]);
+    assert.deepEqual(needsFromOffer("Référent technique (90 €/h)"), []);
+    assert.equal(needsLabel(["automation", "site", "site"]), "🌐 Site + ⚙️ Automatisation");
+    assert.equal(badgeLine({ score: 62, needs: [] }), "👍 Intéressant");
+    assert.equal(badgeLine({ score: null, needs: [] }), "");
+  });
+
+  it("est enregistré à l'étude : ce que dit l'IA, l'offre, et « site » quand aucun site n'est trouvé", async () => {
+    const id = await insertLead(db);
+    const { app } = makeApp(db, { answers: [research({ needs: ["automation"], offer: "Automatisation : relances (490 €+)", website: null })] });
+    await enrichLeads(app, { leadIds: [id] });
+    assert.deepEqual((await getLead(db, id))!.needs, ["site", "automation"]);
+  });
+
+  it("filtre la liste des prospects", async () => {
+    const repo = makeRepo(db);
+    const both = await insertLead(db, { name: "Filtre les deux", status: "qualified", needs: ["site", "automation"] });
+    const auto = await insertLead(db, { name: "Filtre auto", status: "qualified", needs: ["automation"] });
+    const ids = async (need: "site" | "automation" | "both") => (await repo.leads.search({ need, q: "Filtre", limit: 50, offset: 0 })).map((l) => l.id);
+    assert.deepEqual(await ids("both"), [both]);
+    assert.deepEqual((await ids("automation")).sort(), [both, auto].sort());
+    assert.deepEqual(await ids("site"), [both]);
+  });
+
+  it("le résumé du matin compte les besoins des prospects retenus", async () => {
+    await insertLead(db, { name: "Retenu cette nuit", status: "qualified", score: 80, needs: ["site", "automation"], researched_at: new Date() });
+    const { app, rec } = makeApp(db, { answers: [] });
+    await sendDigest(app);
+    assert.match(rec.texts[0]!, /Retenus cette nuit<\/b> · 🔥/);
+    assert.match(rec.texts[0]!, /🌐⚙️ \d+ les deux/);
+  });
+});
+
 describe("version anglaise", () => {
   const html = (body: string) => new Response(body, { status: 200, headers: { "content-type": "text/html" } });
   // Le site a une page /en (sélecteur en JavaScript, invisible pour l'IA), PageSpeed répond à part

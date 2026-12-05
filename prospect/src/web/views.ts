@@ -3,6 +3,7 @@ import type { HtmlEscapedString } from "hono/utils/html";
 import { nafLabel } from "../naf.ts";
 import type { SellerRow } from "../db/schema.ts";
 import { STAGE } from "../sales/domain.ts";
+import { NEED, normalizeNeeds, priority } from "../needs.ts";
 
 export type WebUser = { kind: "admin" } | { kind: "seller"; seller: SellerRow };
 
@@ -79,6 +80,15 @@ export const stagePill = (s: string | null) => {
 };
 
 export const activity = nafLabel;
+
+// Badges de besoin (site, automatisation) et de priorité, pour les listes et la fiche
+export const needPills = (needs: readonly string[]) =>
+  normalizeNeeds(needs).map((n) => html`<span class="pill need-${n}">${NEED[n].emoji} ${NEED[n].label}</span> `);
+
+export const priorityPill = (score: number | null) => {
+  const p = priority(score);
+  return p ? html`<span class="pill prio-${p.key}">${p.emoji} ${p.label}</span>` : "";
+};
 
 const ADMIN_NAV = [
   ["/", "Accueil"],
@@ -210,6 +220,13 @@ td a:hover{text-decoration:underline}
 .pill.green{background:rgb(111 211 160/.14);color:var(--green)}
 .pill.red{background:rgb(255 123 107/.14);color:var(--red)}
 .pill.blue{background:rgb(143 184 255/.14);color:var(--blue)}
+.pill.need-site{background:rgb(143 184 255/.14);color:var(--blue)}
+.pill.need-automation{background:rgb(255 177 59/.16);color:var(--amber)}
+.pill.prio-hot{background:rgb(255 123 107/.14);color:var(--red)}
+.pill.prio-warm{background:rgb(111 211 160/.14);color:var(--green)}
+.pill.prio-cold{background:var(--ink-3);color:var(--glacier)}
+.badges{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.25rem}
+h1+.badges{margin:.4rem 0 .6rem}
 .pill.live{background:rgb(111 211 160/.14);color:var(--green)}
 .pill.live i{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgb(111 211 160/.6);animation:pulse 2s infinite}
 @keyframes pulse{70%{box-shadow:0 0 0 7px rgb(111 211 160/0)}100%{box-shadow:0 0 0 0 rgb(111 211 160/0)}}

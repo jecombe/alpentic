@@ -7,11 +7,11 @@ import type { EventRow } from "../db/repo.ts";
 import { LEAD_STATUSES, type LeadStatus } from "../db/schema.ts";
 import { statsLine } from "../text.ts";
 import {
-  DRAFT_STATUS, EVENT_LABEL, STATUS, activity, fmtDate, fmtDay, fmtDuration, jobLabel, layout, loginPage, magicPage, stagePill, statusPill, type WebUser,
-} from "./views.ts";
+  DRAFT_STATUS, EVENT_LABEL, STATUS, activity, fmtDate, fmtDay, fmtDuration, jobLabel, layout, loginPage, magicPage, stagePill, statusPill, type WebUser, needPills } from "./views.ts";
 import { registerSales, teamSummary } from "./sales.ts";
 import { consumeLogin } from "../sales/service.ts";
 import { may, sellerActorOf } from "./guards.ts";
+import { NEED_FILTERS, type NeedFilter } from "../needs.ts";
 
 // Tableau de bord : ce que l'agent a trouvé, étudié, préparé et envoyé, et le travail de l'équipe.
 // Deux sortes de comptes, chacun dans un cookie signé :
@@ -237,15 +237,17 @@ export function createServer(app: App, opts: { botUsername?: () => string | unde
     const commune = c.req.query("commune") ?? "";
     const q = (c.req.query("q") ?? "").trim();
     const who = c.req.query("commercial") ?? "";
+    const besoin = c.req.query("besoin") ?? "";
+    const need = besoin in NEED_FILTERS ? (besoin as NeedFilter) : undefined;
     const page = Math.max(1, Number(c.req.query("page") ?? 1) || 1);
     const known = LEAD_STATUSES.find((s) => s === status && STATUS[s]) as LeadStatus | undefined;
     const seller = who === "libre" ? ("libre" as const) : /^\d+$/.test(who) ? Number(who) : undefined;
-    const rows = await app.repo.leads.search({ status: known, commune: commune || undefined, q: q || undefined, seller, limit: PAGE + 1, offset: (page - 1) * PAGE });
+    const rows = await app.repo.leads.search({ status: known, commune: commune || undefined, q: q || undefined, seller, need, limit: PAGE + 1, offset: (page - 1) * PAGE });
     const communes = await app.repo.leads.communes();
     const sellers = await app.repo.sellers.all();
     const names = new Map(sellers.map((x) => [x.id, x.name]));
     const more = rows.length > PAGE;
-    const qs = (p: number) => `?${new URLSearchParams({ statut: status, commune, q, commercial: who, page: String(p) })}`;
+    const qs = (p: number) => `?${new URLSearchParams({ statut: status, commune, q, commercial: who, besoin, page: String(p) })}`;
     const body = html`
       <h1>Prospects</h1>
       <p class="sub">Établissements trouvés dans l'annuaire officiel, puis étudiés par l'agent.</p>
@@ -253,6 +255,9 @@ export function createServer(app: App, opts: { botUsername?: () => string | unde
         <input type="search" name="q" value="${q}" placeholder="Nom de l'établissement" aria-label="Rechercher">
         <select name="statut" aria-label="Statut"><option value="">Tous les statuts</option>
           ${Object.entries(STATUS).map(([v, s]) => html`<option value="${v}" ${v === status ? "selected" : ""}>${s.label}</option>`)}
+        </select>
+        <select name="besoin" aria-label="Besoin"><option value="">Tous les besoins</option>
+          ${Object.entries(NEED_FILTERS).map(([v, label]) => html`<option value="${v}" ${v === besoin ? "selected" : ""}>${label}</option>`)}
         </select>
         <select name="commune" aria-label="Commune"><option value="">Toutes les communes</option>
           ${communes.map((x) => html`<option value="${x.commune}" ${x.commune === commune ? "selected" : ""}>${x.commune} (${x.n})</option>`)}
@@ -268,11 +273,12 @@ export function createServer(app: App, opts: { botUsername?: () => string | unde
       <section class="card">
         ${rows.length
           ? html`<div class="table-wrap"><table>
-              <thead><tr><th>Établissement</th><th class="hide-sm">Activité</th><th class="num">Score</th><th>Statut</th><th class="hide-sm">Commercial</th><th class="hide-sm">Mis à jour</th></tr></thead>
+              <thead><tr><th>Établissement</th><th class="hide-sm">Activité</th><th>Besoin</th><th class="num">Score</th><th>Statut</th><th class="hide-sm">Commercial</th><th class="hide-sm">Mis à jour</th></tr></thead>
               <tbody>${rows.slice(0, PAGE).map(
                 (l) => html`<tr>
                   <td><a href="/prospects/${l.id}">${l.name}</a><br><span class="muted">${l.commune}</span></td>
                   <td class="hide-sm muted">${activity(l.naf)}</td>
+                  <td><div class="badges">${needPills(l.needs)}</div></td>
                   <td class="num"><span class="score ${(l.score ?? 0) >= 75 ? "hi" : ""}">${l.score ?? "—"}</span></td>
                   <td>${statusPill(l.status)}</td>
                   <td class="hide-sm">${l.assigned_to ? html`${names.get(l.assigned_to) ?? "?"}<br>${stagePill(l.stage)}` : html`<span class="muted">—</span>`}</td>

@@ -4,6 +4,7 @@ import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, lt, n
 import { alias } from "drizzle-orm/pg-core";
 import type { Db, EventKind, Executor } from "./index.ts";
 import { drafts, events, leads, loginTokens, opportunities, optouts, runs, sellers, settings, type Audit, type DraftRow, type LeadRow, type LeadStatus, type OpportunityRow, type SalesStage, type SellerRow } from "./schema.ts";
+import type { Need, NeedFilter } from "../needs.ts";
 
 const now = sql`now()`;
 const daysAgo = (days: number) => sql`now() - make_interval(days => ${days})`;
@@ -21,6 +22,7 @@ export type ResearchUpdate = {
   phone: string | null;
   audit: Audit;
   pagespeed: number | null;
+  needs: Need[];
 };
 
 function eventsRepo(db: Executor) {
@@ -236,8 +238,10 @@ function leadsRepo(db: Executor) {
         .orderBy(sql`${leads.score} DESC NULLS LAST`)
         .limit(limit);
     },
-    async search(f: { status?: LeadStatus; commune?: string; q?: string; seller?: number | "libre"; limit: number; offset: number }): Promise<LeadRow[]> {
+    async search(f: { status?: LeadStatus; commune?: string; q?: string; seller?: number | "libre"; need?: NeedFilter; limit: number; offset: number }): Promise<LeadRow[]> {
       const conds: SQL[] = [];
+      if (f.need === "both") conds.push(sql`${leads.needs} @> ARRAY['site','automation']::text[]`);
+      else if (f.need) conds.push(sql`${f.need} = ANY(${leads.needs})`);
       if (f.seller === "libre") conds.push(isNull(leads.assigned_to));
       else if (f.seller !== undefined) conds.push(eq(leads.assigned_to, f.seller));
       if (f.status) conds.push(eq(leads.status, f.status));
@@ -573,6 +577,18 @@ function statsRepo(db: Executor) {
           ${n(sql`SELECT count(*) FROM ${leads} WHERE ${leads.researched_at} > ${daysAgo(1)}`)} AS studied,
           ${n(sql`SELECT count(*) FROM ${drafts} WHERE ${drafts.sent_at} > ${daysAgo(1)}`)} AS sent,
           ${n(sql`SELECT count(*) FROM ${events} WHERE ${events.kind} = 'mail.reply' AND ${events.at} > ${daysAgo(1)}`)} AS replies
+      `);
+      return r!;
+    },
+    // Besoins des prospects retenus depuis la veille (résumé du matin)
+    async needsLastDay() {
+      const kept = sql`${leads.researched_at} > ${daysAgo(1)} AND ${leads.status} IN ('qualified', 'draft_ready')`;
+      const [r] = await db.execute<{ site: number; automation: number; both: number; hot: number }>(sql`
+        SELECT
+          ${n(sql`SELECT count(*) FROM ${leads} WHERE ${kept} AND ${leads.needs} = ARRAY['site']::text[]`)} AS site,
+          ${n(sql`SELECT count(*) FROM ${leads} WHERE ${kept} AND ${leads.needs} = ARRAY['automation']::text[]`)} AS automation,
+          ${n(sql`SELECT count(*) FROM ${leads} WHERE ${kept} AND ${leads.needs} @> ARRAY['site','automation']::text[]`)} AS both,
+          ${n(sql`SELECT count(*) FROM ${leads} WHERE ${kept} AND ${leads.score} >= 75`)} AS hot
       `);
       return r!;
     },

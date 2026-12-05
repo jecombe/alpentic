@@ -91,6 +91,8 @@ export const leads = pgTable(
     assigned_at: ts("assigned_at"),
     stage: text({ enum: SALES_STAGES }),
     stage_at: ts("stage_at"),
+    // Besoin repéré à l'étude : 'site', 'automation', ou les deux (src/needs.ts)
+    needs: text().array().notNull().default(sql`'{}'::text[]`),
   },
   (t) => [
     check("leads_status_check", sql`${t.status} IN ('new','qualified','discarded','draft_ready','contacted','replied','won','lost','do_not_contact')`),
